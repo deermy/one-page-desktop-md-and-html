@@ -95,6 +95,26 @@ class TestAiCli(unittest.TestCase):
             self.assertEqual(payload["data"]["count"], 1)
             self.assertTrue(payload["data"]["results"][0]["path"].endswith("a.md"))
 
+    def test_insert_custom_widget_sanitizes_and_wraps(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            note_path = pathlib.Path(td) / "demo.md"
+            note_path.write_text("# Demo\n\n## Section\n", encoding="utf-8")
+            res = self._run(
+                "note", "insert-widget", str(note_path), "ai-custom-box",
+                "--anchor", "## Section",
+                "--html", '<div onclick="alert(1)"><script>bad()</script>Hello</div>',
+            )
+            self.assertEqual(res.returncode, 0, msg=res.stderr)
+            payload = json.loads(res.stdout)
+            self.assertTrue(payload["ok"])
+            self.assertEqual(payload["data"]["source"], "custom")
+            text = note_path.read_text(encoding="utf-8")
+            self.assertIn("<!-- widget:id=ai-custom-box;ver=1;", text)
+            self.assertIn("<!-- /widget -->", text)
+            self.assertIn("Hello", text)
+            self.assertNotIn("<script", text.lower())
+            self.assertNotIn("onclick", text.lower())
+
 
 @unittest.skipUnless(shutil.which("node"), "node not available")
 class TestMarkdownRoundTrip(unittest.TestCase):

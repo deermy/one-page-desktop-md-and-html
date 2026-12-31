@@ -11,6 +11,7 @@ import datetime as dt
 import json
 import os
 import pathlib
+import re
 import sys
 from typing import Any
 
@@ -64,11 +65,12 @@ def cmd_info(_: argparse.Namespace) -> int:
                     "templates list",
                     "widgets list [--trash]",
                     "widgets show <id>",
+                    "widgets create <id> --name <name> (--html | --html-file | --stdin) [--category] [--ver] [--pinned] [--overwrite]",
                     "widgets wrap <id> [--html-file <path>]",
                     "note read <path>",
                     "note write <path> (--content | --content-file | --stdin) [--title] [--overwrite]",
                     "note append <path> (--content | --content-file | --stdin)",
-                    "note insert-widget <path> <widget_id> [--anchor <text>]",
+                    "note insert-widget <path> <widget_id> [--anchor <text>] [--html | --html-file | --stdin]",
                     "note search <query> [--dir <dir>] [--limit 20]",
                 ],
             }
@@ -115,6 +117,47 @@ def cmd_widgets_show(args: argparse.Namespace) -> int:
     if not w:
         return _emit(core.err("ERR_WIDGET_NOT_FOUND", f"未找到小组件：{args.id}"), 1)
     return _emit(core.ok(w))
+
+
+def _read_html_input(args: argparse.Namespace) -> str | None:
+    if getattr(args, "html", None) is not None:
+        return args.html
+    if getattr(args, "html_file", ""):
+        return pathlib.Path(args.html_file).read_text(encoding="utf-8")
+    if getattr(args, "stdin", False):
+        return sys.stdin.buffer.read().decode("utf-8")
+    return None
+
+
+def _safe_widget_id(raw_id: str) -> str:
+    return re.sub(r"[^a-zA-Z0-9_-]", "-", (raw_id or "").strip()).strip("-")
+
+
+def cmd_widgets_create(args: argparse.Namespace) -> int:
+    wid = _safe_widget_id(args.id)
+    if not wid:
+        return _emit(core.err("ERR_INVALID_ID", f"无效的小组件 ID：{args.id}"), 1)
+    raw_html = _read_html_input(args)
+    if raw_html is None:
+        return _emit(core.err("ERR_NO_CONTENT", "请通过 --html、--html-file 或 --stdin 提供组件 HTML。"), 1)
+    clean_html = core.sanitize_html(raw_html)
+    if not clean_html:
+        return _emit(core.err("ERR_EMPTY_HTML", "净化后的组件 HTML 为空。"), 1)
+
+    target = core.WIDGETS_DIR / f"{wid}.widget.html"
+    if target.exists() and not args.overwrite:
+        return _emit(core.err("ERR_EXISTS", f"小组件已存在：{target.name}（如需覆盖请加 --overwrite）"), 1)
+
+    meta = {
+        "id": wid,
+        "name": (args.name or wid).strip(),
+        "category": (args.category or "自定义").strip(),
+        "ver": max(1, int(args.ver or 1)),
+        "pinned": bool(args.pinned),
+    }
+    file_content = f"<!-- widget-meta: {json.dumps(meta, ensure_ascii=False)} -->\n{clean_html}\n"
+    core.atomic_write_text(target, file_content)
+    return _emit(core.ok({**meta, "file": str(target.resolve())}))
 
 
 def cmd_widgets_wrap(args: argparse.Namespace) -> int:
@@ -195,11 +238,23 @@ def cmd_note_insert_widget(args: argparse.Namespace) -> int:
         return _emit(core.err("ERR_TEMPLATE_READONLY", "templates/ 目录为只读模板源，禁止写入。"), 1)
     if not p.exists() or not p.is_file():
         return _emit(core.err("ERR_NOT_FOUND", f"文件不存在：{p}"), 1)
-    w = _find_widget(args.widget_id)
-    if not w:
-        return _emit(core.err("ERR_WIDGET_NOT_FOUND", f"未找到小组件：{args.widget_id}"), 1)
 
-    wrapped = core.wrap_widget_fragment(w["id"], w["ver"], w["html"])
+    custom_html = _read_html_input(args)
+    if custom_html is not None:
+        wid = _safe_widget_id(args.widget_id) or "custom-widget"
+        ver = 1
+        html = custom_html
+        source = "custom"
+    else:
+        w = _find_widget(args.widget_id)
+        if not w:
+            return _emit(core.err("ERR_WIDGET_NOT_FOUND", f"未找到小组件：{args.widget_id}（如需直接插入自定义 HTML，请加 --html / --html-file / --stdin）"), 1)
+        wid = w["id"]
+        ver = w["ver"]
+        html = w["html"]
+        source = "library"
+
+    wrapped = core.wrap_widget_fragment(wid, ver, html)
     existing = p.read_text(encoding="utf-8")
     fragment = wrapped["fragment"]
     inserted_at = "end"
@@ -220,7 +275,7 @@ def cmd_note_insert_widget(args: argparse.Namespace) -> int:
         updated = existing + sep + fragment + "\n"
 
     core.atomic_write_text(p, updated)
-    return _emit(core.ok({"path": str(p.resolve()), "widgetId": w["id"], "inst": wrapped["inst"], "insertedAt": inserted_at}))
+    return _emit(core.ok({"path": str(p.resolve()), "widgetId": wid, "inst": wrapped["inst"], "source": source, "insertedAt": inserted_at}))
 
 
 def cmd_note_search(args: argparse.Namespace) -> int:
@@ -299,6 +354,19 @@ def build_parser() -> argparse.ArgumentParser:
     p_wgt_show.add_argument("id")
     p_wgt_show.set_defaults(func=cmd_widgets_show)
 
+    p_wgt_create = wgt_sub.add_parser("create", help="创建自定义小组件并写入 widgets/")
+    p_wgt_create.add_argument("id")
+    p_wgt_create.add_argument("--name", required=True)
+    p_wgt_create.add_argument("--category", default="自定义")
+    p_wgt_create.add_argument("--ver", type=int, default=1)
+    p_wgt_create.add_argument("--pinned", action="store_true")
+    p_wgt_create.add_argument("--overwrite", action="store_true")
+    g_wc = p_wgt_create.add_mutually_exclusive_group()
+    g_wc.add_argument("--html", default=None)
+    g_wc.add_argument("--html-file", default="")
+    g_wc.add_argument("--stdin", action="store_true")
+    p_wgt_create.set_defaults(func=cmd_widgets_create)
+
     p_wgt_wrap = wgt_sub.add_parser("wrap", help="生成可插入 .md 的自包含 widget 片段")
     p_wgt_wrap.add_argument("id")
     p_wgt_wrap.add_argument("--html-file", default="")
@@ -329,10 +397,14 @@ def build_parser() -> argparse.ArgumentParser:
     g_a.add_argument("--stdin", action="store_true")
     p_append.set_defaults(func=cmd_note_append)
 
-    p_ins = note_sub.add_parser("insert-widget", help="向笔记中插入自包含小组件片段")
+    p_ins = note_sub.add_parser("insert-widget", help="向笔记中插入自包含小组件片段（支持库组件或直接传自定义 HTML）")
     p_ins.add_argument("path")
     p_ins.add_argument("widget_id")
     p_ins.add_argument("--anchor", default="")
+    g_iw = p_ins.add_mutually_exclusive_group()
+    g_iw.add_argument("--html", default=None)
+    g_iw.add_argument("--html-file", default="")
+    g_iw.add_argument("--stdin", action="store_true")
     p_ins.set_defaults(func=cmd_note_insert_widget)
 
     p_search = note_sub.add_parser("search", help="检索最近笔记或指定目录下的 .md 笔记")
