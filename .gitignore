@@ -15,3 +15,8 @@ Thumbs.db
 
 # Legacy monolithic source file (already split into app/ + templates/)
 笔记框架_Notion风格.html
+
+# PyInstaller build outputs
+build/
+dist/
+*.spec

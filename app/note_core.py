@@ -22,8 +22,12 @@ import string
 import tempfile
 from typing import Any
 
+import sys
 APP_VERSION = "1.0"
-ROOT_DIR = pathlib.Path(__file__).resolve().parent.parent
+if getattr(sys, "frozen", False):
+    ROOT_DIR = pathlib.Path(sys.executable).resolve().parent
+else:
+    ROOT_DIR = pathlib.Path(__file__).resolve().parent.parent
 APP_DIR = ROOT_DIR / "app"
 UI_DIR = APP_DIR / "ui"
 VENDOR_MERMAID = APP_DIR / "vendor" / "mermaid.min.js"
