@@ -104,7 +104,10 @@
     <aside class="sidebar" id="sidebar">
       <div class="sidebar-section-head">
         <div class="sidebar-title">目录大纲</div>
-        <button class="sidebar-mini-btn" id="btnToggleAllToc" title="折叠/展开全部子章节">折叠</button>
+        <div style="display:flex;align-items:center;gap:4px;">
+          <button class="sidebar-mini-btn" id="btnToggleAllToc" title="折叠/展开全部子章节">折叠</button>
+          <button class="sidebar-mini-btn" id="btnCollapseSidebar" title="收起左侧栏 (Ctrl+/)">«</button>
+        </div>
       </div>
       <ul class="toc-list" id="tocList"></ul>
 
@@ -336,6 +339,9 @@
   <script src="./utils.js"></script>
   <script src="./dialogs.js"></script>
   <script src="./markdown.js"></script>
+  <script src="./code_highlight.js"></script>
+  <script src="./math_render.js"></script>
+  <script src="./history.js"></script>
   <script src="./mermaid_block.js"></script>
   <script src="./widgets_panel.js"></script>
   <script src="./live_input.js"></script>

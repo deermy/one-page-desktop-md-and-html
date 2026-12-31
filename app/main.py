@@ -30,7 +30,6 @@ WIDGETS_DIR = ROOT_DIR / "widgets"
 WIDGETS_TRASH_DIR = WIDGETS_DIR / ".trash"
 DATA_DIR = ROOT_DIR / "data"
 DRAFTS_DIR = DATA_DIR / "drafts"
-SNAPSHOTS_DIR = DATA_DIR / "snapshots"
 CONFIG_PATH = DATA_DIR / "config.json"
 RECENT_PATH = DATA_DIR / "recent.json"
 SESSION_PATH = DATA_DIR / "session.json"
@@ -46,7 +45,6 @@ WINDOWS_RESERVED_NAMES = {
     *(f"LPT{i}" for i in range(1, 10)),
 }
 INVALID_FILENAME_RE = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
-MAX_SNAPSHOTS_PER_NOTE = 10
 MAX_RECENT_ITEMS = 20
 
 DEFAULT_CONFIG: dict[str, Any] = {
@@ -105,7 +103,7 @@ def _atomic_write_bytes(path: pathlib.Path, content: bytes) -> None:
 
 
 def _ensure_dirs() -> None:
-    for d in (TEMPLATES_DIR, WIDGETS_DIR, WIDGETS_TRASH_DIR, DATA_DIR, DRAFTS_DIR, SNAPSHOTS_DIR):
+    for d in (TEMPLATES_DIR, WIDGETS_DIR, WIDGETS_TRASH_DIR, DATA_DIR, DRAFTS_DIR):
         d.mkdir(parents=True, exist_ok=True)
 
 
@@ -245,42 +243,6 @@ def _default_save_dir(cfg: dict[str, Any]) -> str:
     if docs.is_dir():
         return str(docs)
     return str(pathlib.Path.home())
-
-
-def _inline_mermaid_into_html(html: str) -> str:
-    """Guarantee a single offline-ready HTML file containing Mermaid once."""
-    if not VENDOR_MERMAID.exists():
-        return html
-    if re.search(r'<script[^>]*\bid=["\']inlined-mermaid["\']', html, re.I):
-        return html
-    mermaid_js = VENDOR_MERMAID.read_text(encoding="utf-8")
-    safe_js = re.sub(r"</script", r"<\\/script", mermaid_js, flags=re.I)
-    script_tag = f'<script id="inlined-mermaid">\n{safe_js}\n</script>'
-
-    # Replace placeholder or external vendor script tag
-    replaced, count = re.subn(
-        r'<!--\s*MERMAID_SCRIPT_PLACEHOLDER\s*-->',
-        lambda _: script_tag,
-        html,
-        count=1,
-        flags=re.I,
-    )
-    if count:
-        return replaced
-
-    replaced, count = re.subn(
-        r'<script[^>]+src=["\'][^"\']*mermaid\.min\.js[^"\']*["\'][^>]*>\s*</script>',
-        lambda _: script_tag,
-        html,
-        count=1,
-        flags=re.I,
-    )
-    if count:
-        return replaced
-
-    if "</body>" in html:
-        return html.replace("</body>", f"{script_tag}\n</body>", 1)
-    return html + "\n" + script_tag
 
 
 def _strip_app_chrome_from_template(html: str) -> str:
@@ -1309,70 +1271,6 @@ class NoteHostAPI:
             return _ok(None)
         except Exception:
             return _ok(None)
-
-    def _snap_dir(self, note_key: str) -> pathlib.Path:
-        return SNAPSHOTS_DIR / _safe_note_key(note_key)
-
-    def list_snapshots(self, req: dict[str, Any]) -> dict[str, Any]:
-        sdir = self._snap_dir(req.get("noteKey", "draft_default"))
-        if not sdir.is_dir():
-            return _ok([])
-        items = []
-        for p in sorted(sdir.glob("*.json"), key=lambda x: x.name, reverse=True):
-            try:
-                data = json.loads(p.read_text(encoding="utf-8"))
-                items.append({
-                    "id": p.stem,
-                    "label": data.get("label", "快照"),
-                    "createdAt": data.get("createdAt", ""),
-                })
-            except Exception:
-                continue
-        return _ok(items)
-
-    def save_snapshot(self, req: dict[str, Any]) -> dict[str, Any]:
-        sdir = self._snap_dir(req.get("noteKey", "draft_default"))
-        sdir.mkdir(parents=True, exist_ok=True)
-        snap_id = dt.datetime.now().strftime("%Y%m%d_%H%M%S_%f")
-        label = (req.get("label") or "自动快照").strip()
-        payload = req.get("payload")
-        try:
-            data = {"id": snap_id, "label": label, "createdAt": _now_iso(), "payload": payload}
-            _atomic_write_text(sdir / f"{snap_id}.json", json.dumps(data, ensure_ascii=False))
-            # Prune beyond MAX_SNAPSHOTS_PER_NOTE
-            all_snaps = sorted(sdir.glob("*.json"), key=lambda x: x.name, reverse=True)
-            for old in all_snaps[MAX_SNAPSHOTS_PER_NOTE:]:
-                try:
-                    old.unlink()
-                except OSError:
-                    pass
-            return _ok({"id": snap_id, "createdAt": data["createdAt"]})
-        except Exception as e:
-            return _err("ERR_IO", f"保存快照失败：{e}")
-
-    def restore_snapshot(self, req: dict[str, Any]) -> dict[str, Any]:
-        sdir = self._snap_dir(req.get("noteKey", "draft_default"))
-        snap_id = _safe_note_key(req.get("id", ""))
-        p = sdir / f"{snap_id}.json"
-        if not p.is_file():
-            return _err("ERR_NOT_FOUND", "未找到对应快照")
-        try:
-            data = json.loads(p.read_text(encoding="utf-8"))
-            return _ok({"payload": data.get("payload")})
-        except Exception as e:
-            return _err("ERR_IO", f"读取快照失败：{e}")
-
-    def delete_snapshot(self, req: dict[str, Any]) -> dict[str, Any]:
-        sdir = self._snap_dir(req.get("noteKey", "draft_default"))
-        snap_id = _safe_note_key(req.get("id", ""))
-        p = sdir / f"{snap_id}.json"
-        try:
-            if p.is_file():
-                p.unlink()
-            return _ok({"deleted": True})
-        except Exception as e:
-            return _err("ERR_IO", f"删除快照失败：{e}")
-
 
 def main() -> None:
     _ensure_dirs()

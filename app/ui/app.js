@@ -87,10 +87,15 @@
 
       function renderTabBar() {
         if (!tabBar) return;
+        const showTabs = tabs.length > 1;
+        tabBar.hidden = !showTabs;
+        document.body.classList.toggle("no-tab-bar", !showTabs);
         tabBar.innerHTML = "";
+        if (!showTabs) return;
         tabs.forEach((tab) => {
           const el = document.createElement("div");
           el.className = `note-tab${tab.id === activeTabId ? " active" : ""}`;
+          el.dataset.tabId = tab.id;
           el.setAttribute("role", "tab");
           el.setAttribute("aria-selected", tab.id === activeTabId ? "true" : "false");
           el.title = tab.filePath || (tab.sourceTemplate ? `模板：${tab.sourceTemplate}（未保存）` : "未保存草稿");
@@ -329,6 +334,7 @@
         try { rebuildTodos(); } catch (e) { console.error("rebuildTodos failed:", e); }
         try { updateStats(); } catch (e) { console.error("updateStats failed:", e); }
         try { renderAllMermaid(); } catch (e) { console.error("renderAllMermaid failed:", e); }
+        renderRichDecorations();
       }
 
       // ensureLazyImages 已拆分至 utils.js
@@ -356,6 +362,37 @@
         if (todoBadge) todoBadge.textContent = String(pending);
       }
 
+      function updateActiveTabMeta() {
+        if (!tabBar || !activeTabId) return;
+        const tab = getActiveTab();
+        if (!tab) return;
+        const el = tabBar.querySelector(`.note-tab[data-tab-id="${activeTabId}"]`);
+        if (!el) { renderTabBar(); return; }
+        const titleSpan = el.querySelector(".note-tab-title");
+        if (titleSpan) titleSpan.textContent = tab.title || "未命名笔记";
+        el.title = tab.filePath || (tab.sourceTemplate ? `模板：${tab.sourceTemplate}（未保存）` : "未保存草稿");
+        let dot = el.querySelector(".note-tab-dirty");
+        if (tab.dirty && !dot) {
+          dot = document.createElement("span");
+          dot.className = "note-tab-dirty";
+          dot.title = "有未写入文件的修改";
+          const closeBtn = el.querySelector(".note-tab-close");
+          el.insertBefore(dot, closeBtn || null);
+        } else if (!tab.dirty && dot) {
+          dot.remove();
+        }
+      }
+
+      const editorHistory = window.YYTHistory ? window.YYTHistory.createHistory() : null;
+      function pushUndoSnapshot() {
+        if (editorHistory) editorHistory.push(serializeEditorBodyClean());
+      }
+
+      function renderRichDecorations() {
+        try { window.YYTCodeHighlight?.highlightAllInEditor(editor); } catch (e) {}
+        try { window.YYTMath?.renderAllMath(editor); } catch (e) {}
+      }
+
       function saveLocal() {
         try {
           if (typeof isSourceMode !== "undefined" && isSourceMode && typeof syncSourceModeToEditor === "function") {
@@ -370,7 +407,7 @@
             localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
           }
           syncActiveTabFromEditor();
-          renderTabBar();
+          updateActiveTabMeta();
           schedulePersistSession();
           setStatus(isDirty ? `已自动备份（仅本机） ${nowTimeStr()}` : `已保存到电脑 ${nowTimeStr()}`, isDirty ? "dirty" : "saved");
         } catch (err) {
@@ -679,6 +716,7 @@
       });
 
       function insertHtmlAtCursor(html) {
+        pushUndoSnapshot();
         editor.focus();
         const sel = window.getSelection();
         if (sel && sel.rangeCount > 0 && editor.contains(sel.anchorNode)) {
@@ -686,6 +724,7 @@
         } else {
           editor.insertAdjacentHTML("beforeend", html);
         }
+        renderRichDecorations();
         scheduleSave();
       }
 
@@ -1546,16 +1585,23 @@
       });
 
       const sidebarBackdrop = document.getElementById("sidebarBackdrop");
+      const SIDEBAR_KEY = "yyt_sidebar_collapsed";
+      function applySidebarCollapsed(collapsed, persist = false) {
+        sidebar.classList.toggle("collapsed", Boolean(collapsed));
+        if (sidebarBackdrop) sidebarBackdrop.classList.toggle("open", !collapsed && window.innerWidth <= 900);
+        if (persist) {
+          try { localStorage.setItem(SIDEBAR_KEY, collapsed ? "1" : "0"); } catch (_) {}
+        }
+      }
       function toggleSidebarDrawer() {
-        sidebar.classList.toggle("collapsed");
-        if (sidebarBackdrop) sidebarBackdrop.classList.toggle("open", !sidebar.classList.contains("collapsed") && window.innerWidth <= 900);
+        applySidebarCollapsed(!sidebar.classList.contains("collapsed"), true);
       }
       document.getElementById("toggleSidebar").addEventListener("click", toggleSidebarDrawer);
-      sidebarBackdrop?.addEventListener("click", () => {
-        sidebar.classList.add("collapsed");
-        sidebarBackdrop.classList.remove("open");
-      });
-      if (window.innerWidth <= 900) sidebar.classList.add("collapsed");
+      document.getElementById("btnCollapseSidebar")?.addEventListener("click", () => applySidebarCollapsed(true, true));
+      sidebarBackdrop?.addEventListener("click", () => applySidebarCollapsed(true, false));
+      if (window.innerWidth <= 900 || localStorage.getItem(SIDEBAR_KEY) === "1") {
+        applySidebarCollapsed(true, false);
+      }
       document.getElementById("btnPickImg").addEventListener("click", () => { imgFileInput.value = ""; imgFileInput.click(); });
       imgFileInput.addEventListener("change", (e) => { if (e.target.files.length) handleImageFiles(e.target.files); });
 
@@ -1729,6 +1775,34 @@
           { title: "查找 / 替换文本", meta: "Ctrl+F / Ctrl+H", run: () => findReplaceCtrl?.open(false) },
           { title: "切换专注模式", meta: "写作", run: () => { if (chkFocusMode) { chkFocusMode.checked = !chkFocusMode.checked; applyFocusMode(chkFocusMode.checked); } } },
           { title: "切换打字机模式", meta: "写作", run: () => { if (chkTypewriterMode) { chkTypewriterMode.checked = !chkTypewriterMode.checked; applyTypewriterMode(chkTypewriterMode.checked); } } },
+          { title: "撤回上次块级操作", meta: "Undo", run: () => {
+            if (!editorHistory) return;
+            const prev = editorHistory.undo(serializeEditorBodyClean());
+            if (prev !== null) {
+              editor.innerHTML = sanitizeHtml(prev);
+              renderAllMermaid();
+              renderRichDecorations();
+              rebuildTOC();
+              scheduleSave();
+              showToast("已撤回上次块级操作");
+            } else {
+              showToast("没有可撤回的块级操作");
+            }
+          } },
+          { title: "重做块级操作", meta: "Redo", run: () => {
+            if (!editorHistory) return;
+            const next = editorHistory.redo(serializeEditorBodyClean());
+            if (next !== null) {
+              editor.innerHTML = sanitizeHtml(next);
+              renderAllMermaid();
+              renderRichDecorations();
+              rebuildTOC();
+              scheduleSave();
+              showToast("已重做块级操作");
+            } else {
+              showToast("没有可重做的块级操作");
+            }
+          } },
           { title: "使用指南", meta: "帮助", run: () => helpModal?.classList.add("open") },
           { title: "显隐侧栏", meta: "Ctrl+/", run: () => sidebar.classList.toggle("collapsed") },
           { title: "插入图片", meta: "插入", run: () => { imgFileInput.value = ""; imgFileInput.click(); } },
@@ -2047,7 +2121,7 @@
           findReplaceCtrl?.open(true);
         } else if (mod && e.key === "/") {
           e.preventDefault();
-          sidebar.classList.toggle("collapsed");
+          toggleSidebarDrawer();
         } else if (mod && e.shiftKey && e.key.toLowerCase() === "v") {
           pastePlainNext = true;
           setTimeout(() => { pastePlainNext = false; }, 100);
@@ -2208,6 +2282,7 @@
         editor.innerHTML = sanitizeHtml(parsed.html || "<p><br></p>");
         ensureLazyImages(editor);
         renderAllMermaid();
+        renderRichDecorations();
         rebuildTOC();
         rebuildTodos();
         updateStats();
@@ -2335,6 +2410,13 @@
         window.YYTEditorExtras.initTableEnhancements(editor, scheduleSave);
         window.YYTEditorExtras.initCodeBlockCopy(editor);
       }
+
+      editor.addEventListener("focusout", (e) => {
+        const pre = e.target && e.target.closest && e.target.closest("pre");
+        if (pre && window.YYTCodeHighlight) {
+          setTimeout(() => window.YYTCodeHighlight.highlightPre(pre), 0);
+        }
+      });
 
       bootstrapApp();
     })();

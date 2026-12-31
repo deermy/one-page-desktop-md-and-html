@@ -319,6 +319,14 @@ body:not(.show-all-tools) .topbar-right .adv-item {
 }
 
 /* ===== 多笔记页签栏（实体文件夹标签质感） ===== */
+body.no-tab-bar {
+  --tabbar-h: 0px;
+}
+
+.tab-bar[hidden] {
+  display: none;
+}
+
 .tab-bar {
   display: flex;
   align-items: flex-end;
@@ -455,9 +463,7 @@ body:not(.show-all-tools) .topbar-right .adv-item {
 }
 
 .sidebar.collapsed {
-  margin-left: -264px;
-  opacity: 0;
-  pointer-events: none;
+  display: none;
 }
 
 .sidebar-backdrop {
@@ -2081,4 +2087,49 @@ body.focus-mode .editor > *:hover {
 }
 .code-copy-btn:hover {
   background: var(--bg-hover, rgba(31, 95, 175, 0.1));
+}
+
+
+/* ================= 轻量语法高亮 & 数学公式排版样式 ================= */
+.hl-kw { color: #1f5faf; font-weight: 600; }
+.hl-str { color: #2b7a62; }
+.hl-com { color: #8c8477; font-style: italic; }
+.hl-num { color: #a45a22; }
+.hl-fn { color: #7a4b8a; }
+
+[data-theme="dark"] .hl-kw { color: #7ab0f5; }
+[data-theme="dark"] .hl-str { color: #6fc9ab; }
+[data-theme="dark"] .hl-com { color: #8b8579; }
+[data-theme="dark"] .hl-num { color: #e69d63; }
+[data-theme="dark"] .hl-fn { color: #c99ae0; }
+
+.math-rendered {
+  font-family: "Cambria Math", "STIX Two Math", Georgia, serif;
+  font-size: 1.08em;
+  line-height: 1.6;
+  color: var(--text);
+}
+.math-frac {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  vertical-align: middle;
+  margin: 0 2px;
+  font-size: 0.88em;
+  line-height: 1.1;
+}
+.math-num {
+  padding: 0 3px 1px;
+  border-bottom: 1px solid currentColor;
+}
+.math-den {
+  padding: 1px 3px 0;
+}
+.math-sqrt .math-radicand {
+  border-top: 1px solid currentColor;
+  padding: 0 2px;
+}
+.math-text {
+  font-family: var(--font-sans);
+  font-style: normal;
 }
