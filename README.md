@@ -1,6 +1,6 @@
 # 一叶台
 
-本地优先的桌面笔记工具。以 **Markdown** 作为默认存储格式，支持通过可控的 **HTML 小组件** 补充排版，并可一键导出为 **离线单文件 HTML**。
+本地优先的桌面笔记工具。以 **Markdown** 作为默认存储格式，支持通过可控的 **HTML 小组件** 补充排版，内置 **AI 本地操作入口（零依赖 CLI）**，并可一键导出为 **离线单文件 HTML**。
 
 ## 设计初衷
 
@@ -16,6 +16,7 @@
 - **小组件与笔记解耦**：插入正文的是自带样式的 HTML 片段，支持直接编辑文字、点选子项插删、切换配色及复制；移除组件库定义不会影响既有笔记内容。
 - **模板只读隔离**：目录大纲、待办汇总、页签栏与状态栏归属软件外壳，模板仅承载正文结构与样式。基于模板新建后首次保存须另存为新文件，避免覆盖模板。
 - **独立单文件导出**：导出的 `.html` 为无编辑外壳的只读页面，仅内联精简正文样式 `export.css`（约 5.6 KB），自动内联本地图片为 Base64，仅在包含流程图时按需内联 Mermaid；离线即可浏览，图片可通过浏览器右键另存。
+- **AI 原生协作（本地 CLI）**：内置零第三方依赖的 `app/ai_cli.py`，统一 UTF-8 JSON 契约，可直接交给 **Antigravity、Claude Code、Codex、Cursor** 等外部 AI Agent 安全读写笔记、检索内容与插入自包含小组件（硬保护只读模板，无需安装 `pywebview`）。
 
 ## 快速开始
 
@@ -79,15 +80,24 @@ python app/main.py
 - **多页签与会话恢复**：仅在打开多篇笔记时显示页签栏；重启后带路径的未修改页签自动重新从磁盘读取最新内容，无会话时回退恢复最近草稿。
 - **按需加载与轻量化**：Mermaid（约 3.5 MB）仅在包含或插入流程图时动态加载并结合 `IntersectionObserver` 可视区渲染；桌面窗口与任务栏使用专属「一叶台」图标（`app/app.ico` / `app/app.png`）。
 
-## AI 本地操作入口
+## AI 本地操作入口（可直连外部 AI Agent）
 
-提供零第三方依赖（无需 `pywebview`）的命令行接口 [`app/ai_cli.py`](app/ai_cli.py)，供外部 AI Agent 或脚本以统一 JSON 契约读写笔记、检索笔记、列出模板与安全插入自包含小组件片段。详见 [AI_CLI.md](AI_CLI.md)。
+内置零第三方依赖（无需 `pywebview`）的命令行入口 [`app/ai_cli.py`](app/ai_cli.py)，所有命令统一输出 UTF-8 JSON `{ "ok", "data", "error" }`，方便 **Antigravity / Claude Code / Codex / Cursor** 或自动化脚本直接操作一叶台笔记库：
+
+- **读写安全**：原子写入、硬拒绝修改只读 `templates/`、小组件 HTML 输出前自动净化。
+- **即插即用**：支持读取/创建/追加 `.md`、关键词检索（自动跳过隐藏与缓存目录）、按锚点行插入自包含 `<!-- widget:... -->` 片段。
 
 ```bash
+# 1. 查看路径、命令清单与可用小组件
 python app/ai_cli.py info
 python app/ai_cli.py widgets list
+
+# 2. 检索笔记并按锚点插入结论高亮卡
 python app/ai_cli.py note search "关键字" --dir "D:\notes"
+python app/ai_cli.py note insert-widget "D:\notes\demo.md" callout-card --anchor "## 结论"
 ```
+
+完整命令与参数见 [AI_CLI.md](AI_CLI.md)。
 
 ## 快捷键
 
