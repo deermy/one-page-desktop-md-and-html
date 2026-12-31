@@ -22,7 +22,7 @@
 
 ### 方式一：下载 Windows 便携版（推荐，免装 Python）
 
-前往 [Releases](https://github.com/deermy/one-page-desktop-md-and-html/releases/latest) 下载 `一叶台-one-page-desktop-v1.0.0-win-x64.zip`，解压后双击 **`一叶台.exe`** 即可使用。
+前往 [Releases](https://github.com/deermy/one-page-desktop-md-and-html/releases/latest) 下载 `YiYeTai-one-page-desktop-v1.0.0-win-x64.zip`，解压后双击 **`一叶台.exe`** 即可使用。
 
 ### 方式二：从源码运行
 
