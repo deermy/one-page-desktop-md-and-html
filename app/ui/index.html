@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>一叶台</title>
+  <link rel="stylesheet" href="./app.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-left">
+      <button class="btn icon-only" id="toggleSidebar" title="显隐侧栏 (Ctrl+/)" aria-label="显隐侧栏">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2.5 4h11M2.5 8h11M2.5 12h11"/></svg>
+      </button>
+      <span class="doc-badge" id="docBadge">未命名笔记</span>
+      <span class="save-status" id="saveStatus">未保存</span>
+    </div>
+    <div class="topbar-right">
+      <button class="btn cmd-pill" id="btnCmdPalette" title="查找笔记 / 插入内容 / 命令 (Ctrl+K)">查找 / 插入<span class="btn-hint">Ctrl+K</span></button>
+      <div class="divider"></div>
+      <div class="topbar-menu-wrap" id="newMenuWrap">
+        <button class="btn" id="btnNewMenu" title="新建笔记" aria-haspopup="menu" aria-expanded="false">新建 ▾</button>
+        <div class="topbar-menu" id="newMenu" role="menu">
+          <button class="topbar-menu-item" id="btnNewBlank" role="menuitem">新建空白笔记</button>
+          <button class="topbar-menu-item" id="btnNew" role="menuitem">新建技术示例</button>
+          <div class="topbar-menu-sep"></div>
+          <button class="topbar-menu-item" id="btnNewFromTpl" role="menuitem">从笔记样式选择…</button>
+        </div>
+      </div>
+      <button class="btn" id="btnOpenFile" title="打开电脑上的笔记">打开</button>
+      <button type="button" class="btn top-dir-btn" id="btnTopOpenDir" title="在资源管理器中打开并选中该文件" aria-label="在文件夹中显示" hidden>在文件夹中显示</button>
+      <button class="btn adv-item" id="btnTemplates" title="导入与管理笔记样式（模板）">笔记样式</button>
+      <button class="btn adv-item" id="btnPickImg" title="插入本地图片">插图</button>
+      <button class="btn adv-item" id="btnTheme" title="切换浅色/深色主题">浅色</button>
+      <div class="topbar-menu-wrap" id="fileMenuWrap">
+        <button class="btn" id="btnFileMenu" title="更多功能与导出设置" aria-haspopup="menu" aria-expanded="false">更多 ▾</button>
+        <div class="topbar-menu" id="fileMenu" role="menu">
+          <button class="topbar-menu-item" id="btnOpenTplMenu" role="menuitem">笔记样式（模板）</button>
+          <button class="topbar-menu-item" id="btnOpenWidgetMenu" role="menuitem">小组件管理（悬浮栏）</button>
+          <button class="topbar-menu-item" id="btnToggleThemeMenu" role="menuitem">切换浅色 / 深色</button>
+          <div class="topbar-menu-width">
+            <div class="width-head">
+              <span>自动保存间隔</span>
+              <span class="width-val" id="autoSaveVal">即时</span>
+            </div>
+            <div class="width-presets" id="autoSavePresets">
+              <button type="button" class="width-preset-btn active" data-as="450">即时</button>
+              <button type="button" class="width-preset-btn" data-as="5000">5秒</button>
+              <button type="button" class="width-preset-btn" data-as="30000">30秒</button>
+              <button type="button" class="width-preset-btn" data-as="60000">1分</button>
+              <button type="button" class="width-preset-btn" data-as="0">关闭</button>
+            </div>
+          </div>
+          <div class="topbar-menu-width">
+            <div class="width-head">
+              <span>正文宽度</span>
+              <span class="width-val" id="pageWidthVal">780px</span>
+            </div>
+            <input type="range" class="width-slider" id="pageWidthSlider" min="560" max="1400" step="20" value="780" aria-label="正文宽度" />
+            <div class="width-presets">
+              <button type="button" class="width-preset-btn" data-w="680">窄</button>
+              <button type="button" class="width-preset-btn active" data-w="780">中</button>
+              <button type="button" class="width-preset-btn" data-w="1040">宽</button>
+              <button type="button" class="width-preset-btn" data-w="full">全宽</button>
+            </div>
+          </div>
+          <div class="topbar-menu-sep"></div>
+          <button class="topbar-menu-item" id="btnExport" role="menuitem">保存为单个网页文件（离线可打开）</button>
+          <label class="topbar-menu-check" title="开启后，保存网页文件时自动将图片等比压缩至 1600px 以内（大幅减小体积）">
+            <input type="checkbox" id="chkCompressExport" />
+            <span>导出压缩图片</span>
+          </label>
+          <div class="topbar-menu-sep"></div>
+          <button class="topbar-menu-item" id="btnImportMd" role="menuitem">导入 .md 纯文本</button>
+          <button class="topbar-menu-item" id="btnExportMd" role="menuitem">导出为 .md 纯文本</button>
+          <div class="topbar-menu-sep"></div>
+          <button class="topbar-menu-item" id="btnPrintPdf" role="menuitem">导出 PDF / 打印</button>
+          <div class="topbar-menu-sep"></div>
+          <label class="topbar-menu-check" title="开启后，高亮当前段落，淡化其余内容">
+            <input type="checkbox" id="chkFocusMode" />
+            <span>专注模式</span>
+          </label>
+          <label class="topbar-menu-check" title="开启后，输入时光标所在行保持在屏幕中部">
+            <input type="checkbox" id="chkTypewriterMode" />
+            <span>打字机模式</span>
+          </label>
+          <label class="topbar-menu-check" title="展开顶栏的全部高级按钮">
+            <input type="checkbox" id="chkShowAllTools" />
+            <span>显示全部功能</span>
+          </label>
+          <button class="topbar-menu-item" id="btnHelpGuide" role="menuitem">？使用指南</button>
+        </div>
+      </div>
+      <div class="divider"></div>
+      <button class="btn primary" id="btnSaveFile" title="保存当前笔记 (Ctrl+S)">保存</button>
+    </div>
+  </header>
+
+  <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+
+  <div class="tab-bar" id="tabBar" role="tablist" aria-label="已打开的笔记页签"></div>
+
+  <div class="layout">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-section-head">
+        <div class="sidebar-title">目录大纲</div>
+        <button class="sidebar-mini-btn" id="btnToggleAllToc" title="折叠/展开全部子章节">折叠</button>
+      </div>
+      <ul class="toc-list" id="tocList"></ul>
+
+      <div class="sidebar-sep"></div>
+
+      <div class="sidebar-section-head">
+        <div class="sidebar-title">待办汇总 <span id="todoCountBadge"></span></div>
+      </div>
+      <ul class="task-list" id="taskList"></ul>
+
+      <div class="sidebar-sep"></div>
+
+      <div class="sidebar-section-head">
+        <div class="sidebar-title">最近打开</div>
+      </div>
+      <ul class="recent-list" id="recentList"></ul>
+    </aside>
+
+    <main class="main">
+      <article class="page">
+        <h1 class="page-title" id="pageTitle" contenteditable="true" data-placeholder="输入笔记标题...">未命名笔记</h1>
+
+        <div class="page-meta">
+          <span>日期：<span id="metaDate" contenteditable="true"></span></span>
+          <span>状态：<span id="metaStatus" contenteditable="true">草稿</span></span>
+        </div>
+
+        <div class="insert-bar" id="insertBar" aria-label="快捷排版工具栏">
+          <button class="btn insert-bar-toggle" id="btnToggleInsertBar" type="button" title="折叠/展开快捷栏" aria-label="折叠或展开快捷栏">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3l5 5-5 5"/></svg>
+          </button>
+          <div class="insert-bar-items">
+            <button class="btn" data-cmd="p" title="切换为正文">正文</button>
+            <button class="btn" data-cmd="h1" title="一级标题 (Alt+1)">H1</button>
+            <button class="btn" data-cmd="h2" title="二级标题 (Alt+2)">H2</button>
+            <button class="btn" data-cmd="h3" title="三级标题 (Alt+3)">H3</button>
+            <span class="bar-sep"></span>
+            <button class="btn" data-cmd="ul" title="无序列表"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="3" cy="4.5" r="1" fill="currentColor" stroke="none"/><path d="M6.5 4.5h7"/><circle cx="3" cy="8" r="1" fill="currentColor" stroke="none"/><path d="M6.5 8h7"/><circle cx="3" cy="11.5" r="1" fill="currentColor" stroke="none"/><path d="M6.5 11.5h7"/></svg>列表</button>
+            <button class="btn" data-cmd="todo" title="插入待办项"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M5.5 8.2l1.8 1.8 3.2-3.6" stroke-linecap="round"/></svg>待办</button>
+            <button class="btn" data-cmd="quote" title="插入引用块"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M4 3.5v9"/><path d="M7.5 5.5h6M7.5 8.5h4.5"/></svg>引用</button>
+            <button class="btn" data-cmd="callout" title="插入高亮提示块"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.5"/><path d="M8 7.5v3.2M8 5.2h.01"/></svg>提示</button>
+            <button class="btn" data-cmd="code" title="插入代码块"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.5 5L2.5 8l3 3M10.5 5l3 3-3 3M9 3.5l-2 9"/></svg>代码</button>
+            <button class="btn" data-cmd="table" title="插入表格"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="2.5" y="3" width="11" height="10" rx="1.5"/><path d="M2.5 6.5h11M6.5 6.5V13M10 6.5V13"/></svg>表格</button>
+            <button class="btn" data-cmd="flowchart" title="插入 Mermaid 流程图"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="2" y="2.5" width="4.5" height="3.5" rx="1"/><rect x="9.5" y="10" width="4.5" height="3.5" rx="1"/><path d="M6.5 4.2h2.2a1.5 1.5 0 011.5 1.5V10"/></svg>流程</button>
+            <button class="btn" data-cmd="hr" title="插入分割线"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M2.5 8h11"/></svg>分割</button>
+          </div>
+        </div>
+
+        <section class="editor" id="editor" contenteditable="true" spellcheck="false">
+          <p>正在载入默认模板...</p>
+        </section>
+        <textarea class="source-editor" id="sourceEditor" spellcheck="false" hidden placeholder="在此直接编辑 Markdown 源码..."></textarea>
+      </article>
+    </main>
+  </div>
+
+  <footer class="statusbar" id="statusbar">
+    <div class="statusbar-group">
+      <span id="statWords">字数 0</span>
+      <span id="statReadTime">阅读 1 分钟</span>
+      <span id="statTodos">待办 0</span>
+    </div>
+    <div class="statusbar-group">
+      <span id="statSourceTpl" class="stat-tpl"></span>
+      <button type="button" id="btnToggleSourceMode" class="stat-dir-tag" title="切换所见即所得 / Markdown 源码模式 (Ctrl+Shift+M)">源码模式</button>
+      <button type="button" id="btnOpenNoteDir" class="stat-dir-tag" title="在资源管理器中打开并选中该文件" hidden>打开文件夹</button>
+      <span>Ctrl+K 命令 · Ctrl+F 查找 · Ctrl+S 保存</span>
+    </div>
+  </footer>
+
+  <input type="file" id="imgFileInput" accept="image/*" multiple hidden />
+  <input type="file" id="openHtmlInput" accept=".html,.htm" hidden />
+  <input type="file" id="importMdInput" accept=".md,.markdown,.txt" hidden />
+
+  <div class="sel-toolbar" id="selToolbar" role="toolbar" aria-label="文本编辑工具栏">
+    <button type="button" data-fmt="p" title="切换为正文">T</button>
+    <button type="button" data-fmt="h1" title="切换为一级标题 (Alt+1)">H1</button>
+    <button type="button" data-fmt="h2" title="切换为二级标题 (Alt+2)">H2</button>
+    <button type="button" data-fmt="h3" title="切换为三级标题 (Alt+3)">H3</button>
+    <span class="sel-sep"></span>
+    <button type="button" data-fmt="bold" title="加粗"><b>B</b></button>
+    <button type="button" data-fmt="italic" title="斜体"><i>I</i></button>
+    <button type="button" data-fmt="underline" title="下划线"><u>U</u></button>
+    <button type="button" data-fmt="strikeThrough" title="删除线"><s>S</s></button>
+    <span class="sel-sep"></span>
+    <button type="button" data-fmt="code" title="行内代码">&lt;/&gt;</button>
+    <button type="button" data-fmt="hilite" title="黄色高亮">高亮</button>
+    <button type="button" data-fmt="removeFormat" title="清除格式">清除</button>
+  </div>
+
+  <!-- Ctrl+K 命令面板 -->
+  <div class="modal-mask" id="cmdModal" role="dialog" aria-label="命令面板">
+    <div class="modal-panel">
+      <input type="text" class="cmd-input" id="cmdInput" placeholder="搜索命令、插入块或跳转标题..." />
+      <ul class="cmd-list" id="cmdList"></ul>
+    </div>
+  </div>
+
+  <!-- 模板管理弹窗 -->
+  <div class="modal-mask" id="tplModal" role="dialog" aria-label="笔记样式（模板）">
+    <div class="modal-panel modal-wide">
+      <div class="modal-header">
+        <span>笔记样式（模板 · 只读源，保存笔记不会覆盖模板）</span>
+        <button class="btn icon-only" id="btnCloseTpl">×</button>
+      </div>
+      <div class="tpl-actions-bar">
+        <button class="btn" id="btnImportTpl">导入样式</button>
+        <button class="btn" id="btnSaveAsTpl">当前存为样式</button>
+        <button class="btn" id="btnOpenTplDir">打开样式文件夹</button>
+      </div>
+      <ul class="tpl-list" id="tplList"></ul>
+    </div>
+  </div>
+
+  <!-- 关闭脏页签三选一弹窗 -->
+  <div class="modal-mask" id="closeTabModal" role="dialog" aria-label="关闭前确认">
+    <div class="modal-panel modal-compact">
+      <div class="modal-header">
+        <span>还有未保存的修改</span>
+        <button class="btn icon-only" id="btnCloseTabX">×</button>
+      </div>
+      <div class="modal-body-text" id="closeTabMsg">关闭前你想怎么处理当前笔记？</div>
+      <div class="modal-actions-row">
+        <button class="btn primary" id="btnTabSaveClose">保存并关闭</button>
+        <button class="btn" id="btnTabKeepDraft">暂存并关闭</button>
+        <button class="btn danger-text" id="btnTabDiscardClose">不保存</button>
+        <button class="btn" id="btnTabCancelClose">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 使用指南弹窗 -->
+  <div class="modal-mask" id="helpModal" role="dialog" aria-label="使用指南">
+    <div class="modal-panel modal-wide">
+      <div class="modal-header">
+        <span>使用指南（5 件事就够用）</span>
+        <button class="btn icon-only" id="btnCloseHelp">×</button>
+      </div>
+      <div class="help-content">
+        <div class="help-row"><b>1. 怎么新建</b>：点顶部「新建 ▾」可选空白笔记或技术示例；点页签栏「+」快速新开一页。</div>
+        <div class="help-row"><b>2. 怎么保存</b>：按 <code>Ctrl+S</code> 或点蓝墨「保存」按钮；新笔记首次会让你选一个电脑文件夹，之后会显示「在文件夹中显示」。</div>
+        <div class="help-row"><b>3. 怎么插图</b>：直接把图片拖进编辑区，或按 <code>Ctrl+K</code> 输入“图片”。支持把 <code>.md</code> / <code>.html</code> 文件直接拖进来打开。</div>
+        <div class="help-row"><b>4. 怎么插表格 / 流程图</b>：点右侧插入条的表格 / 流程图按钮，或按 <code>Ctrl+K</code> 搜索插入。</div>
+        <div class="help-row"><b>5. 怎么设置自动保存</b>：点「更多 ▾ → 自动保存间隔」，可选即时、5秒、30秒、1分钟或关闭。</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 悬浮小组件入口与面板 -->
+  <div class="widget-fab-wrap" id="widgetFabWrap">
+    <div class="widget-dock" id="widgetDock" hidden>
+      <div class="widget-dock-head">
+        <span>悬浮小组件</span>
+        <div>
+          <button type="button" class="sidebar-mini-btn" id="btnManageWidgets">管理</button>
+          <button type="button" class="sidebar-mini-btn" id="btnCloseWidgetDock">×</button>
+        </div>
+      </div>
+      <div class="widget-dock-list" id="widgetDockList"></div>
+    </div>
+    <button type="button" class="widget-fab" id="widgetFab" title="打开悬浮小组件栏">＋ 组件</button>
+  </div>
+
+  <!-- 小组件管理弹窗（只删组件不删片段） -->
+  <div class="modal-mask" id="widgetModal" role="dialog" aria-label="小组件管理">
+    <div class="modal-panel modal-wide">
+      <div class="modal-header">
+        <span>小组件管理（只删组件，不删已插入片段）</span>
+        <button class="btn icon-only" id="btnCloseWidgetModal">×</button>
+      </div>
+      <div class="tpl-actions-bar">
+        <button class="btn" id="btnImportWidget">导入小组件</button>
+        <button class="btn" id="btnOpenWidgetsDir">打开组件文件夹</button>
+        <button class="btn" id="btnRebuildWidgetIdx">刷新引用</button>
+      </div>
+      <ul class="tpl-list" id="widgetModalList"></ul>
+      <div class="widget-trash-head" id="widgetTrashHead" hidden>回收站（可一键还原）</div>
+      <ul class="tpl-list widget-trash-list" id="widgetTrashList" hidden></ul>
+    </div>
+  </div>
+
+  <!-- 通用自定义确认 / 输入弹窗（替代原生 alert/confirm/prompt） -->
+  <div class="modal-mask" id="dialogModal" role="dialog" aria-modal="true" aria-labelledby="dialogTitle">
+    <div class="modal-panel modal-compact">
+      <div class="modal-header">
+        <span id="dialogTitle">提示</span>
+        <button class="btn icon-only" id="btnCloseDialog" type="button">×</button>
+      </div>
+      <div class="modal-body-text" id="dialogMsg"></div>
+      <div class="dialog-input-wrap" id="dialogInputWrap" hidden>
+        <input type="text" class="dialog-input" id="dialogInput" />
+      </div>
+      <div class="modal-actions-row">
+        <button class="btn" id="btnDialogCancel" type="button">取消</button>
+        <button class="btn primary" id="btnDialogOk" type="button">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Ctrl+F / Ctrl+H 文档内查找替换条 -->
+  <div class="find-bar" id="findBar" role="search" aria-label="查找与替换" hidden>
+    <div class="find-row">
+      <button type="button" class="find-btn" id="btnToggleReplace" title="展开/收起替换">▾</button>
+      <input type="text" class="find-input" id="findInput" placeholder="查找..." />
+      <span class="find-count" id="findCount"></span>
+      <label class="find-case" title="区分大小写"><input type="checkbox" id="findCase" />Aa</label>
+      <button type="button" class="find-btn" id="btnFindPrev" title="上一个 (Shift+Enter)">↑</button>
+      <button type="button" class="find-btn" id="btnFindNext" title="下一个 (Enter)">↓</button>
+      <button type="button" class="find-btn" id="btnFindClose" title="关闭 (Esc)">×</button>
+    </div>
+    <div class="find-row" id="replaceRow" hidden>
+      <input type="text" class="find-input" id="replaceInput" placeholder="替换为..." />
+      <button type="button" class="find-btn" id="btnReplaceOne">替换</button>
+      <button type="button" class="find-btn" id="btnReplaceAll">全部替换</button>
+    </div>
+  </div>
+
+  <!-- 非阻塞 Toast 提示条 -->
+  <div class="toast-bar" id="toastBar" role="status" aria-live="polite" hidden>
+    <span id="toastMsg"></span>
+    <button type="button" class="toast-action" id="toastAction" hidden></button>
+  </div>
+
+  <div class="lightbox" id="lightbox">
+    <img id="lightboxImg" alt="放大预览" />
+  </div>
+
+  <script src="./bridge.js"></script>
+  <script src="./utils.js"></script>
+  <script src="./dialogs.js"></script>
+  <script src="./markdown.js"></script>
+  <script src="./mermaid_block.js"></script>
+  <script src="./widgets_panel.js"></script>
+  <script src="./live_input.js"></script>
+  <script src="./editor_extras.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

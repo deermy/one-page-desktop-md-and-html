@@ -1,0 +1,17 @@
+# Local runtime data (drafts, snapshots, session, recent paths, config)
+data/
+
+# Python cache
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Temp / backup files
+*.tmp
+*.bak
+*.log
+.DS_Store
+Thumbs.db
+
+# Legacy monolithic source file (already split into app/ + templates/)
+笔记框架_Notion风格.html
