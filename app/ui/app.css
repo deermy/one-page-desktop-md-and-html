@@ -64,7 +64,7 @@ html, body {
   background: var(--bg-canvas);
   color: var(--text);
   font-family: var(--font-sans);
-  font-size: 16px;
+  font-size: 17px;
   line-height: 1.72;
   -webkit-font-smoothing: antialiased;
 }
@@ -152,9 +152,9 @@ input:focus-visible,
   background: transparent;
   color: var(--text);
   font-family: inherit;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1;
-  height: 30px;
+  height: 32px;
   padding: 0 9px;
   border-radius: 6px;
   cursor: pointer;
@@ -271,7 +271,7 @@ body:not(.show-all-tools) .topbar-right .adv-item {
   background: transparent;
   color: var(--text);
   font-family: inherit;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.4;
   padding: 7px 10px;
   border-radius: 5px;
@@ -360,7 +360,7 @@ body.no-tab-bar {
   background: transparent;
   color: var(--text-muted);
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: 13.5px;
   cursor: pointer;
   flex-shrink: 0;
   position: relative;
@@ -429,7 +429,7 @@ body.no-tab-bar {
   border-radius: 6px;
   background: transparent;
   color: var(--text-muted);
-  font-size: 16px;
+  font-size: 17px;
   line-height: 1;
   cursor: pointer;
   flex-shrink: 0;
@@ -482,7 +482,7 @@ body.no-tab-bar {
 }
 
 .sidebar-title {
-  font-size: 11.5px;
+  font-size: 13px;
   font-weight: 700;
   color: var(--text-light);
   letter-spacing: 0.06em;
@@ -494,7 +494,7 @@ body.no-tab-bar {
 
 #todoCountBadge {
   font-variant-numeric: tabular-nums;
-  font-size: 10.5px;
+  font-size: 12px;
   padding: 0 5px;
   border-radius: 999px;
   background: var(--bg-hover);
@@ -505,7 +505,7 @@ body.no-tab-bar {
   border: none;
   background: transparent;
   color: var(--text-light);
-  font-size: 11px;
+  font-size: 12.5px;
   padding: 2px 6px;
   border-radius: 4px;
   cursor: pointer;
@@ -530,6 +530,30 @@ body.no-tab-bar {
 
 .toc-item.hidden-child {
   display: none;
+}
+
+/* 光标当前行左侧层级提示徽章 */
+.line-level-badge {
+  position: fixed;
+  z-index: 42;
+  min-width: 34px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--bg-callout-blue, #f4f6fa);
+  border: 1px solid var(--border);
+  color: var(--accent);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0.9;
+  transition: top 0.08s ease;
+}
+.line-level-badge[hidden] {
+  display: none !important;
 }
 
 .toc-caret {
@@ -565,7 +589,7 @@ body.no-tab-bar {
   padding: 4px 7px;
   border-radius: 5px;
   border-left: 2px solid transparent;
-  font-size: 13.5px;
+  font-size: 14.5px;
   line-height: 1.45;
   color: var(--text-muted);
   text-decoration: none;
@@ -589,7 +613,7 @@ body.no-tab-bar {
 
 .toc-item.lvl-2 { padding-left: 8px; }
 .toc-item.lvl-3 { padding-left: 22px; }
-.toc-item.lvl-3 a { font-size: 12.5px; }
+.toc-item.lvl-3 a { font-size: 13.5px; }
 
 .toc-empty {
   font-size: 12.5px;
@@ -609,7 +633,7 @@ body.no-tab-bar {
   gap: 7px;
   padding: 4px 8px;
   border-radius: 5px;
-  font-size: 12.5px;
+  font-size: 14px;
   line-height: 1.45;
   color: var(--text-muted);
   cursor: pointer;
@@ -640,7 +664,7 @@ body.no-tab-bar {
   background: transparent;
   color: var(--text-muted);
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: 14px;
   text-align: left;
   padding: 4px 8px;
   border-radius: 5px;
@@ -696,7 +720,7 @@ body.no-tab-bar {
 }
 
 .page-title {
-  font-size: 2.2rem;
+  font-size: calc(var(--note-font-size, 17px) * 2.05);
   font-weight: 700;
   line-height: 1.25;
   letter-spacing: -0.025em;
@@ -737,7 +761,8 @@ body.no-tab-bar {
 .insert-bar {
   position: fixed;
   right: 16px;
-  top: calc(var(--topbar-h) + var(--tabbar-h) + 28px);
+  top: 50%;
+  transform: translateY(-50%);
   z-index: 45;
   display: flex;
   flex-direction: column;
@@ -768,14 +793,29 @@ body.no-tab-bar {
 }
 
 .insert-bar-toggle {
-  height: 22px;
-  padding: 0;
-  color: var(--text-light);
+  height: 28px;
+  padding: 0 !important;
+  justify-content: center !important;
+  color: var(--text-muted);
+  outline: none;
+}
+
+.insert-bar-toggle:focus,
+.insert-bar-toggle:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+.insert-bar-toggle svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
 }
 
 .insert-bar.collapsed {
-  width: 34px;
-  opacity: 0.65;
+  width: 38px;
+  padding: 4px;
+  opacity: 0.85;
 }
 
 .insert-bar.collapsed .insert-bar-items {
@@ -788,9 +828,9 @@ body.no-tab-bar {
 
 .insert-bar .btn {
   justify-content: flex-start;
-  height: 27px;
+  height: 30px;
   padding: 0 7px;
-  font-size: 12.5px;
+  font-size: 13.5px;
   gap: 5px;
   color: var(--text-muted);
 }
@@ -799,10 +839,50 @@ body.no-tab-bar {
   color: var(--text);
 }
 
+.level-group {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+.level-toggle-btn {
+  justify-content: center;
+  font-weight: 600;
+}
+.level-options {
+  position: fixed;
+  z-index: 90;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 8px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  box-shadow: 0 6px 20px rgba(36, 34, 30, 0.14);
+  white-space: nowrap;
+}
+#levelOptions {
+  flex-direction: column;
+  align-items: stretch;
+  min-width: 68px;
+}
+#levelOptions .btn {
+  justify-content: center;
+}
+.level-options .btn {
+  padding: 4px 8px;
+  min-width: 34px;
+}
+.level-options[hidden] {
+  display: none !important;
+}
 .insert-bar .btn[data-cmd="p"],
 .insert-bar .btn[data-cmd="h1"],
 .insert-bar .btn[data-cmd="h2"],
-.insert-bar .btn[data-cmd="h3"] {
+.insert-bar .btn[data-cmd="h3"],
+.insert-bar .btn[data-cmd="h4"],
+.insert-bar .btn[data-cmd="h5"] {
   justify-content: center;
 }
 
@@ -815,12 +895,13 @@ body.no-tab-bar {
 /* ===== 正文排版（暖纸技术手稿） ===== */
 .editor {
   min-height: 460px;
+  font-size: var(--note-font-size, 17px);
   outline: none;
   word-break: break-word;
 }
 
 .editor h1 {
-  font-size: 1.8rem;
+  font-size: 1.75em;
   font-weight: 700;
   line-height: 1.3;
   margin: 2.1rem 0 0.65rem;
@@ -829,7 +910,7 @@ body.no-tab-bar {
 }
 
 .editor h2 {
-  font-size: 1.4rem;
+  font-size: 1.4em;
   font-weight: 600;
   line-height: 1.35;
   margin: 1.85rem 0 0.6rem;
@@ -840,10 +921,36 @@ body.no-tab-bar {
 }
 
 .editor h3 {
-  font-size: 1.15rem;
+  font-size: 1.18em;
   font-weight: 600;
   line-height: 1.4;
   margin: 1.4rem 0 0.45rem;
+  scroll-margin-top: calc(var(--topbar-h) + var(--tabbar-h) + 20px);
+}
+
+.editor h4 {
+  font-size: 1.06em;
+  font-weight: 600;
+  line-height: 1.42;
+  margin: 1.2rem 0 0.4rem;
+  scroll-margin-top: calc(var(--topbar-h) + var(--tabbar-h) + 20px);
+}
+
+.editor h5 {
+  font-size: 0.98em;
+  font-weight: 600;
+  line-height: 1.45;
+  margin: 1rem 0 0.35rem;
+  color: var(--text-muted);
+  scroll-margin-top: calc(var(--topbar-h) + var(--tabbar-h) + 20px);
+}
+
+.editor h6 {
+  font-size: 0.92em;
+  font-weight: 600;
+  line-height: 1.45;
+  margin: 0.9rem 0 0.3rem;
+  color: var(--text-light);
   scroll-margin-top: calc(var(--topbar-h) + var(--tabbar-h) + 20px);
 }
 
@@ -900,7 +1007,7 @@ body.no-tab-bar {
   border-radius: var(--radius);
   overflow-x: auto;
   font-family: var(--font-mono);
-  font-size: 13.5px;
+  font-size: 15px;
   line-height: 1.6;
 }
 
@@ -1218,7 +1325,7 @@ figure.img-block:focus-within .img-actions {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--text-muted);
   background: var(--bg-sidebar);
   border-top: 1px solid var(--border);
@@ -1781,7 +1888,7 @@ figure.img-block:focus-within .img-actions {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--text-muted);
 }
 
@@ -1837,12 +1944,25 @@ figure.img-block:focus-within .img-actions {
 
 /* ================= P0–P2 Markdown 编辑器增强样式 ================= */
 /* H4–H6 大纲缩进 */
-.toc-item.lvl-4 a { padding-left: 34px; font-size: 12px; color: var(--text-muted); }
-.toc-item.lvl-5 a { padding-left: 44px; font-size: 12px; color: var(--text-muted); }
-.toc-item.lvl-6 a { padding-left: 54px; font-size: 12px; color: var(--text-muted); }
+.toc-item.lvl-4 a { padding-left: 34px; font-size: 13px; color: var(--text-muted); }
+.toc-item.lvl-5 a { padding-left: 44px; font-size: 13px; color: var(--text-muted); }
+.toc-item.lvl-6 a { padding-left: 54px; font-size: 13px; color: var(--text-muted); }
 
 /* 源码模式编辑器 */
+.editor[hidden],
+.source-editor[hidden],
+.insert-bar[hidden] {
+  display: none !important;
+}
+body.source-mode .editor,
+body.source-mode .insert-bar {
+  display: none !important;
+}
+body.source-mode .source-editor {
+  display: block !important;
+}
 .source-editor {
+  display: block;
   width: 100%;
   min-height: 62vh;
   padding: 16px 18px;
@@ -1851,7 +1971,7 @@ figure.img-block:focus-within .img-actions {
   background: var(--bg-code);
   color: var(--text);
   font-family: var(--font-mono);
-  font-size: 13.5px;
+  font-size: calc(var(--note-font-size, 17px) - 1px);
   line-height: 1.7;
   resize: vertical;
   outline: none;
@@ -1889,7 +2009,7 @@ figure.img-block:focus-within .img-actions {
 }
 .editor .math-tex {
   font-family: var(--font-mono);
-  font-size: 13.5px;
+  font-size: 15px;
   background: none;
   border: none;
   padding: 0;
@@ -2132,4 +2252,79 @@ body.focus-mode .editor > *:hover {
 .math-text {
   font-family: var(--font-sans);
   font-style: normal;
+}
+
+
+/* ================= 2K / 4K 高分屏界面控件自适应放大（不影响正文字号滑块） ================= */
+@media (min-width: 1920px) {
+  :root {
+    --topbar-h: 54px;
+    --sidebar-w: 296px;
+    --statusbar-h: 34px;
+  }
+  .btn {
+    font-size: 15.5px;
+    height: 36px;
+    padding: 0 12px;
+  }
+  .doc-badge,
+  .save-status,
+  .cmd-pill {
+    font-size: 14.5px;
+  }
+  .topbar-menu-item {
+    font-size: 15px;
+    padding: 8px 12px;
+  }
+  .sidebar {
+    width: 296px;
+  }
+  .sidebar-title {
+    font-size: 14.5px;
+  }
+  .sidebar-mini-btn {
+    font-size: 13.5px;
+  }
+  #todoCountBadge {
+    font-size: 13px;
+  }
+  .toc-item a {
+    font-size: 15.5px;
+    padding: 5px 9px;
+  }
+  .toc-item.lvl-3 a {
+    font-size: 14.5px;
+  }
+  .toc-item.lvl-4 a,
+  .toc-item.lvl-5 a,
+  .toc-item.lvl-6 a {
+    font-size: 13.5px;
+  }
+  .task-item,
+  .recent-item {
+    font-size: 15px;
+  }
+  .insert-bar {
+    width: 96px;
+    padding: 6px;
+  }
+  .insert-bar .btn {
+    font-size: 14.5px;
+    height: 34px;
+    padding: 0 9px;
+  }
+  .statusbar {
+    font-size: 14px;
+  }
+  .stat-dir-tag {
+    font-size: 13.5px;
+  }
+  .widget-fab {
+    font-size: 14.5px;
+    padding: 10px 18px;
+  }
+  .note-tab {
+    font-size: 14.5px;
+    height: 34px;
+  }
 }

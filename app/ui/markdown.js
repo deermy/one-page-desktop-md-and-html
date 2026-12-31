@@ -240,6 +240,16 @@
       content = content.slice(fmMatch[0].length);
     }
 
+    // 0. 兼容隐藏注释元数据 <!-- yyt-meta: date="..."; status="..." -->
+    const yytMetaMatch = content.match(/<!--\s*yyt-meta:\s*([\s\S]*?)\s*-->\n?/i);
+    if (yytMetaMatch) {
+      const mDate = yytMetaMatch[1].match(/date="([^"]*)"/i);
+      const mStatus = yytMetaMatch[1].match(/status="([^"]*)"/i);
+      if (mDate && !meta.date) meta.date = mDate[1];
+      if (mStatus && !meta.status) meta.status = mStatus[1];
+      content = content.replace(yytMetaMatch[0], "");
+    }
+
     const specialChunks = [];
     const stashSpecial = (renderedHtml) => {
       const token = `__YYT_SPECIAL_${specialChunks.length}__`;
@@ -482,15 +492,13 @@
     const titleText = (titleEl?.textContent?.trim() || "无标题笔记");
     const dateText = (dateEl?.textContent?.trim() || "");
     const statusText = (statusEl?.textContent?.trim() || "");
-    const fm = [
-      "---",
-      `title: "${titleText.replace(/"/g, '\\"')}"`,
-      `date: "${dateText.replace(/"/g, '\\"')}"`,
-      `status: "${statusText.replace(/"/g, '\\"')}"`,
-      "---",
-      ""
-    ];
-    const lines = [...fm, `# ${titleText}`, ""];
+    const safeDate = dateText.replace(/"/g, '\\"');
+    const safeStatus = statusText.replace(/"/g, '\\"');
+    const lines = [`# ${titleText}`];
+    if (safeDate || safeStatus) {
+      lines.push(`<!-- yyt-meta: date="${safeDate}"; status="${safeStatus}" -->`);
+    }
+    lines.push("");
     let imgIdx = 0;
     const resolveInlineImage = (src) => {
       imgIdx += 1;

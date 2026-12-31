@@ -1304,17 +1304,8 @@ def main() -> None:
         win_state["maximized"] = False
 
     def _on_closing() -> None:
-        try:
-            # 同步拉取前端最新编辑状态，防止关闭窗口前最后 450ms 的修改丢失
-            flushed = window.evaluate_js("window.__YYT_FLUSH_ON_CLOSE__ && window.__YYT_FLUSH_ON_CLOSE__()")
-            if isinstance(flushed, dict):
-                if flushed.get("dirty") and flushed.get("payload"):
-                    api.save_draft({"draftId": flushed.get("draftId") or "draft_default", "payload": flushed["payload"]})
-                sess = flushed.get("session")
-                if isinstance(sess, dict) and sess.get("tabs"):
-                    api.save_session(sess)
-        except Exception:
-            pass
+        # 注意：在 WebView2 / WinForms 中，closing 事件运行于 UI 线程，
+        # 同步调用 window.evaluate_js() 会导致 UI 线程死锁卡死，因此仅保存窗口状态。
         try:
             latest = _read_config_raw()
             is_max = bool(win_state["maximized"] or getattr(window, "maximized", False))

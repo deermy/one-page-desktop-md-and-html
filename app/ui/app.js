@@ -393,13 +393,18 @@
         try { window.YYTMath?.renderAllMath(editor); } catch (e) {}
       }
 
-      function saveLocal() {
+      async function saveLocal() {
         try {
           if (typeof isSourceMode !== "undefined" && isSourceMode && typeof syncSourceModeToEditor === "function") {
             syncSourceModeToEditor();
           }
           const payload = getCurrentPayload();
           if (window.NoteHost && window.NoteHost.getBackend() !== "browser") {
+            // 若当前笔记已绑定本地文件且开启了自动保存，直接静默写入原文件，彻底消除重启后反复提醒“未保存”
+            if (isDirty && currentFilePath && autoSaveDelayMs > 0 && !isSaving) {
+              await saveToFile(false, true);
+              return;
+            }
             if (isDirty) {
               window.NoteHost.save_draft({ draftId: currentNoteKey, payload }).catch(() => {});
             }
@@ -507,8 +512,17 @@
           tocList.appendChild(li);
           return;
         }
+        const usedIds = new Set();
         const nodes = headings.map((h, i) => {
-          if (!h.id) h.id = `heading-${i}`;
+          if (!h.id || usedIds.has(h.id)) {
+            let candidate = `heading-${i}`;
+            let n = 1;
+            while (usedIds.has(candidate)) {
+              candidate = `heading-${i}-${n++}`;
+            }
+            h.id = candidate;
+          }
+          usedIds.add(h.id);
           return { el: h, id: h.id, level: Number(h.tagName.slice(1)) };
         });
 
@@ -529,6 +543,8 @@
           const isCollapsed = collapsedHeadings.has(n.id);
           caret.textContent = isCollapsed ? "▸" : "▾";
           if (hasChildren) {
+            caret.setAttribute("aria-expanded", isCollapsed ? "false" : "true");
+            caret.title = isCollapsed ? "展开子标题" : "收起子标题";
             caret.addEventListener("click", (e) => {
               e.stopPropagation();
               if (collapsedHeadings.has(n.id)) collapsedHeadings.delete(n.id);
@@ -556,22 +572,77 @@
         updateActiveTocHeading();
       }
 
+      const lineLevelBadge = document.getElementById("lineLevelBadge");
+      const LEVEL_LABELS = {
+        h1: "H1", h2: "H2", h3: "H3", h4: "H4", h5: "H5", h6: "H6",
+        p: "正文", blockquote: "引用", li: "列表", pre: "代码", td: "表格", th: "表头"
+      };
+
+      function updateLineLevelBadge() {
+        if (!lineLevelBadge) return;
+        if (typeof isSourceMode !== "undefined" && isSourceMode) {
+          lineLevelBadge.hidden = true;
+          return;
+        }
+        const sel = window.getSelection();
+        if (!sel || !sel.rangeCount || !editor.contains(sel.anchorNode)) {
+          lineLevelBadge.hidden = true;
+          return;
+        }
+        let node = sel.anchorNode;
+        if (node.nodeType === Node.TEXT_NODE) node = node.parentElement;
+        const block = node?.closest?.("h1, h2, h3, h4, h5, h6, p, blockquote, li, pre, td, th, .todo-item");
+        if (!block || !editor.contains(block)) {
+          lineLevelBadge.hidden = true;
+          return;
+        }
+        const label = block.classList.contains("todo-item") ? "待办" : (LEVEL_LABELS[block.tagName.toLowerCase()] || "正文");
+        const rect = block.getBoundingClientRect();
+        if (rect.top < 50 || rect.top > window.innerHeight - 36) {
+          lineLevelBadge.hidden = true;
+          return;
+        }
+        const editorRect = editor.getBoundingClientRect();
+        lineLevelBadge.textContent = label;
+        lineLevelBadge.style.left = `${Math.max(8, editorRect.left - 44)}px`;
+        lineLevelBadge.style.top = `${Math.round(rect.top + Math.min(rect.height / 2 - 10, 12))}px`;
+        lineLevelBadge.hidden = false;
+      }
+
       let tocSpyRaf = null;
       function updateActiveTocHeading() {
+        updateLineLevelBadge();
         if (!tocList) return;
         const headings = Array.from(editor.querySelectorAll("h1, h2, h3, h4, h5, h6"));
         if (!headings.length) return;
-        const threshold = 130;
         let activeId = headings[0].id || "";
-        for (const h of headings) {
-          if (h.getBoundingClientRect().top <= threshold) {
-            activeId = h.id || activeId;
-          } else {
-            break;
+
+        // 优先根据光标所在位置定位所属章节，无光标在编辑区时退回滚动位置
+        const sel = window.getSelection();
+        if (sel && sel.rangeCount && editor.contains(sel.anchorNode)) {
+          const anchor = sel.anchorNode.nodeType === Node.TEXT_NODE ? sel.anchorNode.parentElement : sel.anchorNode;
+          for (const h of headings) {
+            if (h === anchor || h.contains(anchor) || (h.compareDocumentPosition(anchor) & Node.DOCUMENT_POSITION_FOLLOWING)) {
+              activeId = h.id || activeId;
+            } else {
+              break;
+            }
+          }
+        } else {
+          const threshold = 130;
+          for (const h of headings) {
+            if (h.getBoundingClientRect().top <= threshold) {
+              activeId = h.id || activeId;
+            } else {
+              break;
+            }
           }
         }
+        let matchedOne = false;
         tocList.querySelectorAll("a").forEach((a) => {
-          a.classList.toggle("active", a.getAttribute("href") === `#${activeId}`);
+          const isActive = !matchedOne && Boolean(activeId) && a.getAttribute("href") === `#${activeId}`;
+          if (isActive) matchedOne = true;
+          a.classList.toggle("active", isActive);
         });
       }
 
@@ -584,29 +655,9 @@
       }, { passive: true });
 
       document.getElementById("btnToggleAllToc").addEventListener("click", (e) => {
-        const headings = Array.from(editor.querySelectorAll("h1, h2, h3"));
-        const hasNested = headings.some((h, i) => {
-          if (i + 1 >= headings.length) return false;
-          return Number(headings[i + 1].tagName.slice(1)) > Number(h.tagName.slice(1));
-        });
-
         allTocCollapsed = !allTocCollapsed;
-        collapsedHeadings.clear();
-
-        if (hasNested) {
-          tocList.hidden = false;
-          if (allTocCollapsed) {
-            editor.querySelectorAll("h1, h2").forEach((h) => { if (h.id) collapsedHeadings.add(h.id); });
-            e.target.textContent = "展开";
-          } else {
-            e.target.textContent = "折叠";
-          }
-          rebuildTOC();
-        } else {
-          // 扁平标题（例如全都是 H2）时，直接折叠/展开整个目录大纲列表
-          tocList.hidden = allTocCollapsed;
-          e.target.textContent = allTocCollapsed ? "展开" : "折叠";
-        }
+        tocList.hidden = allTocCollapsed;
+        e.target.textContent = allTocCollapsed ? "展开目录" : "收起目录";
       });
 
       // ================= 侧栏待办汇总面板 =================
@@ -659,7 +710,7 @@
         if (!sel || sel.rangeCount === 0) return;
         let node = sel.anchorNode;
         if (node && node.nodeType === Node.TEXT_NODE) node = node.parentElement;
-        const block = node ? node.closest("h1, h2, h3, p, div, blockquote") : null;
+        const block = node ? node.closest("h1, h2, h3, h4, h5, h6, p, div, blockquote") : null;
         const current = block && editor.contains(block) ? block.tagName.toLowerCase() : "p";
         const nextTag = (targetTag !== "p" && current === targetTag) ? "p" : targetTag;
         document.execCommand("formatBlock", false, nextTag.toUpperCase());
@@ -667,38 +718,105 @@
         rebuildTOC();
       }
 
+      const btnSelLevelToggle = document.getElementById("btnSelLevelToggle");
+      const selLevelOptions = document.getElementById("selLevelOptions");
+
+      function closeSelLevelOptions() {
+        if (!selLevelOptions) return;
+        selLevelOptions.hidden = true;
+        if (btnSelLevelToggle) {
+          btnSelLevelToggle.setAttribute("aria-expanded", "false");
+          btnSelLevelToggle.textContent = "层级 ▾";
+        }
+      }
+
+      function positionSelLevelOptions() {
+        if (!selLevelOptions || selLevelOptions.hidden || !btnSelLevelToggle) return;
+        const r = btnSelLevelToggle.getBoundingClientRect();
+        const optsWidth = selLevelOptions.offsetWidth || 240;
+        const left = Math.min(Math.max(r.left, 8), window.innerWidth - optsWidth - 8);
+        const top = Math.max(8, r.top - 42);
+        selLevelOptions.style.right = "auto";
+        selLevelOptions.style.left = `${left}px`;
+        selLevelOptions.style.top = `${top}px`;
+      }
+
       function updateSelToolbar() {
         const sel = window.getSelection();
         if (!sel || sel.isCollapsed || !sel.rangeCount) {
           selToolbar.classList.remove("open");
+          closeSelLevelOptions();
           return;
         }
         const range = sel.getRangeAt(0);
         if (!editor.contains(range.commonAncestorContainer) || !sel.toString().trim()) {
           selToolbar.classList.remove("open");
+          closeSelLevelOptions();
           return;
         }
         const rect = range.getBoundingClientRect();
         if (!rect || (rect.width === 0 && rect.height === 0)) {
           selToolbar.classList.remove("open");
+          closeSelLevelOptions();
           return;
         }
-        const left = Math.min(Math.max(rect.left + rect.width / 2, 180), window.innerWidth - 180);
+        const halfW = Math.max(selToolbar.offsetWidth / 2 || 160, 140);
+        const left = Math.min(Math.max(rect.left + rect.width / 2, halfW + 8), window.innerWidth - halfW - 8);
         const top = Math.max(rect.top - 10, 56);
         selToolbar.style.left = `${left}px`;
         selToolbar.style.top = `${top}px`;
         selToolbar.classList.add("open");
+        positionSelLevelOptions();
       }
 
+      let resizeRaf = null;
       document.addEventListener("selectionchange", updateSelToolbar);
       window.addEventListener("scroll", () => { if (selToolbar.classList.contains("open")) updateSelToolbar(); }, true);
+      window.addEventListener("resize", () => {
+        if (resizeRaf) return;
+        resizeRaf = requestAnimationFrame(() => {
+          resizeRaf = null;
+          if (selToolbar.classList.contains("open")) updateSelToolbar();
+          updateLineLevelBadge();
+          if (levelOptions && !levelOptions.hidden && btnLevelToggle) {
+            const rect = btnLevelToggle.getBoundingClientRect();
+            levelOptions.style.top = `${Math.max(8, rect.top)}px`;
+            levelOptions.style.right = `${Math.max(8, window.innerWidth - rect.left + 8)}px`;
+          }
+        });
+      });
+
+      btnSelLevelToggle?.addEventListener("mousedown", (e) => e.preventDefault());
+      btnSelLevelToggle?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (!selLevelOptions) return;
+        const willOpen = selLevelOptions.hidden;
+        selLevelOptions.hidden = !willOpen;
+        btnSelLevelToggle.setAttribute("aria-expanded", willOpen ? "true" : "false");
+        btnSelLevelToggle.textContent = willOpen ? "层级 ▴" : "层级 ▾";
+        if (willOpen) positionSelLevelOptions();
+      });
+      selLevelOptions?.addEventListener("mousedown", (e) => { if (e.target.closest("button[data-sel-lvl]")) e.preventDefault(); });
+      selLevelOptions?.addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-sel-lvl]");
+        if (!btn) return;
+        setBlockLevel(btn.dataset.selLvl);
+        closeSelLevelOptions();
+        scheduleSave();
+        updateSelToolbar();
+      });
+      document.addEventListener("click", (e) => {
+        if (selLevelOptions && !selLevelOptions.hidden && !selLevelOptions.contains(e.target) && e.target !== btnSelLevelToggle) {
+          closeSelLevelOptions();
+        }
+      });
 
       selToolbar.addEventListener("mousedown", (e) => { if (e.target.closest("button[data-fmt]")) e.preventDefault(); });
       selToolbar.addEventListener("click", (e) => {
         const btn = e.target.closest("button[data-fmt]");
         if (!btn) return;
         const fmt = btn.dataset.fmt;
-        if (["p", "h1", "h2", "h3"].includes(fmt)) {
+        if (["p", "h1", "h2", "h3", "h4", "h5"].includes(fmt)) {
           setBlockLevel(fmt);
         } else if (fmt === "code") {
           const sel = window.getSelection();
@@ -1197,7 +1315,6 @@
 
       // ================= 真正的文件保存 / 另存为 / 打开（接入 NoteHost） =================
       const statSourceTpl = document.getElementById("statSourceTpl");
-      const btnOpenNoteDir = document.getElementById("btnOpenNoteDir");
       const btnTopOpenDir = document.getElementById("btnTopOpenDir");
 
       async function openCurrentNoteDir() {
@@ -1211,7 +1328,6 @@
         if (!res.ok) showToast(res.error?.message || "无法打开所在文件夹");
       }
 
-      btnOpenNoteDir?.addEventListener("click", openCurrentNoteDir);
       btnTopOpenDir?.addEventListener("click", openCurrentNoteDir);
 
       function updateSourceTplBadge() {
@@ -1229,18 +1345,12 @@
           const name = currentFilePath.split(/[\\/]/).pop();
           statSourceTpl.textContent = `${name} [${currentFileFormat.toUpperCase()}]${dirtyMark}`;
           statSourceTpl.title = currentFilePath;
-          if (btnOpenNoteDir) {
-            btnOpenNoteDir.hidden = false;
-            btnOpenNoteDir.title = `打开所在文件夹：${currentFilePath}`;
-          }
         } else if (sourceTemplateName) {
           statSourceTpl.textContent = `模板：${sourceTemplateName}${dirtyMark || " · 未保存"}`;
           statSourceTpl.title = "首次保存会弹出另存为，不会修改模板文件";
-          if (btnOpenNoteDir) btnOpenNoteDir.hidden = true;
         } else {
           statSourceTpl.textContent = isDirty ? "未保存（草稿已暂存）" : "未保存";
           statSourceTpl.title = "";
-          if (btnOpenNoteDir) btnOpenNoteDir.hidden = true;
         }
       }
 
@@ -1259,7 +1369,7 @@
         return sanitizeHtml(clone.innerHTML);
       }
 
-      async function saveToFile(forceSaveAs = false) {
+      async function saveToFile(forceSaveAs = false, silent = false) {
         if (isSaving) return;
         isSaving = true;
         try {
@@ -1307,7 +1417,7 @@
             const parts = res.data.path.split(/[\\/]/);
             const shortLoc = parts.length >= 2 ? `${parts[parts.length - 2]} / ${parts[parts.length - 1]}` : res.data.path;
             setStatus(`已保存到：${shortLoc}`, "saved");
-            showToast(`已保存到：${shortLoc}`, "在文件夹中显示", openCurrentNoteDir);
+            if (!silent) showToast(`已保存到：${shortLoc}`, "在文件夹中显示", openCurrentNoteDir);
             refreshRecentList();
             return;
           }
@@ -1349,7 +1459,7 @@
           const parts = res.data.path.split(/[\\/]/);
           const shortLoc = parts.length >= 2 ? `${parts[parts.length - 2]} / ${parts[parts.length - 1]}` : res.data.path;
           setStatus(`已保存到：${shortLoc}`, "saved");
-          showToast(`已保存到：${shortLoc}`, "在文件夹中显示", openCurrentNoteDir);
+          if (!silent) showToast(`已保存到：${shortLoc}`, "在文件夹中显示", openCurrentNoteDir);
           refreshRecentList();
           return;
         }
@@ -1555,11 +1665,13 @@
           case "h1": setBlockLevel("h1"); break;
           case "h2": setBlockLevel("h2"); break;
           case "h3": setBlockLevel("h3"); break;
+          case "h4": setBlockLevel("h4"); break;
+          case "h5": setBlockLevel("h5"); break;
           case "ul": editor.focus(); document.execCommand("insertUnorderedList"); scheduleSave(); break;
           case "todo": insertHtmlAtCursor('<div class="todo-item"><input type="checkbox" /><span>待办事项</span></div><p><br></p>'); break;
           case "quote": insertHtmlAtCursor("<blockquote>引用内容</blockquote><p><br></p>"); break;
           case "callout": insertHtmlAtCursor('<div class="callout yellow"><span class="callout-icon">📌</span><div class="callout-body">提示内容...</div></div><p><br></p>'); break;
-          case "code": insertHtmlAtCursor("<pre><code>// 在此输入代码或寄存器字段说明\n</code></pre><p><br></p>"); break;
+          case "code": insertHtmlAtCursor("<pre><code>// 在此输入代码\n</code></pre><p><br></p>"); break;
           case "table": insertHtmlAtCursor("<table><thead><tr><th>列 1</th><th>列 2</th><th>说明</th></tr></thead><tbody><tr><td>内容</td><td>内容</td><td>说明</td></tr></tbody></table><p><br></p>"); break;
           case "flowchart": insertMermaidBlock("flowchart LR\n  A[输入] --> B[处理] --> C[输出]", true); break;
           case "hr": insertHtmlAtCursor("<hr /><p><br></p>"); break;
@@ -1572,16 +1684,65 @@
       if (insertBar && localStorage.getItem(INSERT_BAR_KEY) === "1") {
         insertBar.classList.add("collapsed");
       }
+      btnToggleInsertBar?.addEventListener("mousedown", (e) => e.preventDefault());
       btnToggleInsertBar?.addEventListener("click", (e) => {
         e.stopPropagation();
         if (!insertBar) return;
         const collapsed = insertBar.classList.toggle("collapsed");
         try { localStorage.setItem(INSERT_BAR_KEY, collapsed ? "1" : "0"); } catch (_) {}
       });
+      const btnLevelToggle = document.getElementById("btnLevelToggle");
+      const levelOptions = document.getElementById("levelOptions");
+      if (levelOptions && levelOptions.parentElement !== document.body) {
+        document.body.appendChild(levelOptions);
+      }
+      function closeLevelOptions() {
+        if (!levelOptions) return;
+        levelOptions.hidden = true;
+        if (btnLevelToggle) {
+          btnLevelToggle.setAttribute("aria-expanded", "false");
+          btnLevelToggle.textContent = "层级 ▾";
+        }
+      }
+      btnLevelToggle?.addEventListener("mousedown", (e) => e.preventDefault());
+      levelOptions?.addEventListener("mousedown", (e) => { if (e.target.closest("button[data-cmd]")) e.preventDefault(); });
+      levelOptions?.addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-cmd]");
+        if (!btn) return;
+        runInsertCmd(btn.dataset.cmd);
+        closeLevelOptions();
+      });
+      document.addEventListener("click", (e) => {
+        if (levelOptions && !levelOptions.hidden && !levelOptions.contains(e.target) && e.target !== btnLevelToggle) {
+          closeLevelOptions();
+        }
+      });
+      btnLevelToggle?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (!levelOptions) return;
+        const willOpen = levelOptions.hidden;
+        if (willOpen) {
+          const rect = btnLevelToggle.getBoundingClientRect();
+          levelOptions.style.top = `${Math.max(8, rect.top)}px`;
+          levelOptions.style.right = `${Math.max(8, window.innerWidth - rect.left + 8)}px`;
+        }
+        levelOptions.hidden = !willOpen;
+        btnLevelToggle.setAttribute("aria-expanded", willOpen ? "true" : "false");
+        btnLevelToggle.textContent = willOpen ? "层级 ◂" : "层级 ▾";
+      });
       document.querySelector(".insert-bar").addEventListener("mousedown", (e) => { if (e.target.closest("button[data-cmd]")) e.preventDefault(); });
       document.querySelector(".insert-bar").addEventListener("click", (e) => {
         const btn = e.target.closest("button[data-cmd]");
-        if (btn) runInsertCmd(btn.dataset.cmd);
+        if (btn) {
+          runInsertCmd(btn.dataset.cmd);
+          if (levelOptions && btn.closest("#levelOptions")) {
+            levelOptions.hidden = true;
+            if (btnLevelToggle) {
+              btnLevelToggle.setAttribute("aria-expanded", "false");
+              btnLevelToggle.textContent = "层级 ▾";
+            }
+          }
+        }
       });
 
       const sidebarBackdrop = document.getElementById("sidebarBackdrop");
@@ -1674,19 +1835,20 @@
         }
       });
       document.getElementById("btnOpenTplMenu")?.addEventListener("click", openTemplateModal);
-      document.getElementById("btnOpenWidgetMenu")?.addEventListener("click", openWidgetModal);
+      // btnOpenWidgetMenu 绑定放在 widgets_panel 初始化之后，避免 TDZ ReferenceError
 
       // ================= 悬浮小组件系统（已拆分至 widgets_panel.js） =================
       const { insertWidgetInstance, refreshWidgetLists, openWidgetModal } = window.YYTWidgetsPanel.initWidgetsPanel({
         insertHtmlAtCursor,
         scheduleSave
       });
+      document.getElementById("btnOpenWidgetMenu")?.addEventListener("click", openWidgetModal);
       document.getElementById("btnToggleThemeMenu")?.addEventListener("click", () => btnTheme.click());
 
       // 正文宽度自定义（预设 + 滑块，持久化到 data/config.json）
       const pageWidthSlider = document.getElementById("pageWidthSlider");
       const pageWidthVal = document.getElementById("pageWidthVal");
-      const widthPresetBtns = Array.from(document.querySelectorAll(".width-preset-btn"));
+      const widthPresetBtns = Array.from(document.querySelectorAll("#pageWidthPresets .width-preset-btn"));
 
       function applyPageWidth(val, persist = false) {
         const isFull = val === "full" || val === "100%";
@@ -1705,6 +1867,9 @@
           if (window.NoteHost && window.NoteHost.getBackend() !== "browser") {
             window.NoteHost.save_config({ pageWidth: savedVal }).catch(() => {});
           }
+          if ((localStorage.getItem("yyt_note_font_px") || "auto") === "auto") {
+            applyUiZoom("auto", false);
+          }
         }
       }
 
@@ -1713,6 +1878,63 @@
       widthPresetBtns.forEach((b) => {
         b.addEventListener("click", () => applyPageWidth(b.dataset.w, true));
       });
+
+      // Markdown 正文字号（仅控制编辑区与源码区，不缩放系统 UI 外壳；支持按分辨率自动适配）
+      const uiZoomSlider = document.getElementById("uiZoomSlider");
+      const uiZoomVal = document.getElementById("uiZoomVal");
+      const uiZoomPresetBtns = Array.from(document.querySelectorAll("#uiZoomPresets .width-preset-btn"));
+
+      function detectRecommendedFontPx() {
+        const winW = window.innerWidth || 1280;
+        const scrW = Math.max(window.screen?.width || 0, winW);
+        const sidebarOpen = sidebar && !sidebar.classList.contains("collapsed") && winW > 900;
+        const availW = Math.max(420, winW - (sidebarOpen ? 296 : 0) - 140);
+        const rawPageW = localStorage.getItem("yyt_page_width");
+        const targetPageW = rawPageW === "full" ? availW : (Number(rawPageW) || 780);
+        const effW = Math.min(availW, targetPageW);
+
+        // 同时参考屏幕分辨率与实际正文可用宽度（保证一行字数舒适不拥挤）
+        let px = 17;
+        if (scrW >= 3200) px = 21;
+        else if (scrW >= 2200) px = 19;
+
+        if (effW < 580) px = Math.min(px, 14);
+        else if (effW < 700) px = Math.min(px, 15);
+        else if (effW < 820) px = Math.min(px, 17);
+        else if (effW >= 1100 && scrW >= 2200) px = Math.max(px, 20);
+        return Math.min(26, Math.max(10, px));
+      }
+
+      function applyUiZoom(val, persist = false) {
+        const isAuto = val === "auto" || val === null || val === undefined || val === "";
+        const rawNum = Number(val);
+        // 兼容旧的百分比值（如 115 -> 约 19px），直接映射回 px
+        const normalized = !isAuto && rawNum > 40 ? Math.round(17 * rawNum / 100) : rawNum;
+        const px = isAuto
+          ? detectRecommendedFontPx()
+          : Math.min(26, Math.max(10, Math.round(normalized || 17)));
+        document.documentElement.style.zoom = "";
+        document.documentElement.style.setProperty("--note-font-size", `${px}px`);
+        if (uiZoomSlider) uiZoomSlider.value = String(px);
+        if (uiZoomVal) uiZoomVal.textContent = isAuto ? `自动 (${px}px)` : `${px}px`;
+        uiZoomPresetBtns.forEach((b) => {
+          b.classList.toggle("active", isAuto ? b.dataset.z === "auto" : Number(b.dataset.z) === px);
+        });
+        if (persist) {
+          const saveVal = isAuto ? "auto" : px;
+          try { localStorage.setItem("yyt_note_font_px", String(saveVal)); } catch (_) {}
+          if (window.NoteHost && window.NoteHost.getBackend() !== "browser") {
+            window.NoteHost.save_config({ uiZoom: saveVal }).catch(() => {});
+          }
+        }
+      }
+
+      uiZoomSlider?.addEventListener("input", () => applyUiZoom(uiZoomSlider.value, false));
+      uiZoomSlider?.addEventListener("change", () => applyUiZoom(uiZoomSlider.value, true));
+      uiZoomPresetBtns.forEach((b) => {
+        b.addEventListener("click", () => applyUiZoom(b.dataset.z, true));
+      });
+      applyUiZoom(localStorage.getItem("yyt_note_font_px") || "auto", false);
 
       // 使用指南弹窗
       const helpModal = document.getElementById("helpModal");
@@ -1750,6 +1972,12 @@
       window.addEventListener("beforeunload", () => {
         persistSessionNow();
         if (isDirty) saveLocal();
+      });
+      document.addEventListener("visibilitychange", () => {
+        if (document.hidden) {
+          persistSessionNow();
+          if (isDirty) saveLocal();
+        }
       });
 
       // ================= Ctrl+K 命令面板 =================
@@ -1813,7 +2041,9 @@
           { title: "插入流程图 (Mermaid)", meta: "插入", run: () => runInsertCmd("flowchart") },
           { title: "设为一级标题 H1", meta: "Alt+1", run: () => setBlockLevel("h1") },
           { title: "设为二级标题 H2", meta: "Alt+2", run: () => setBlockLevel("h2") },
-          { title: "设为三级标题 H3", meta: "Alt+3", run: () => setBlockLevel("h3") }
+          { title: "设为三级标题 H3", meta: "Alt+3", run: () => setBlockLevel("h3") },
+          { title: "设为四级标题 H4", meta: "Alt+4", run: () => setBlockLevel("h4") },
+          { title: "设为五级标题 H5", meta: "Alt+5", run: () => setBlockLevel("h5") }
         ];
         // 支持检索所有最近打开的笔记
         cachedRecent.filter((r) => r.exists).forEach((r) => {
@@ -2125,7 +2355,7 @@
         } else if (mod && e.shiftKey && e.key.toLowerCase() === "v") {
           pastePlainNext = true;
           setTimeout(() => { pastePlainNext = false; }, 100);
-        } else if (e.altKey && !mod && ["1", "2", "3"].includes(e.key)) {
+        } else if (e.altKey && !mod && ["1", "2", "3", "4", "5"].includes(e.key)) {
           e.preventDefault();
           setBlockLevel(`h${e.key}`);
         }
@@ -2196,6 +2426,7 @@
               }
               applyToolsMode(Boolean(cfgRes.data.showAllTools));
               if (cfgRes.data.pageWidth !== undefined) applyPageWidth(cfgRes.data.pageWidth, false);
+              if (cfgRes.data.uiZoom !== undefined) applyUiZoom(cfgRes.data.uiZoom, false);
               if (cfgRes.data.autoSaveMs !== undefined) applyAutoSaveInterval(cfgRes.data.autoSaveMs, false);
             }
 
@@ -2222,7 +2453,12 @@
               isDirty = Boolean(target.dirty);
               applyPayload(target.payload);
               renderTabBar();
-              setStatus(isDirty ? "上次有未写入文件的修改" : (currentFilePath ? `已恢复上次笔记` : "已恢复上次草稿"), isDirty ? "dirty" : "saved");
+              if (isDirty && currentFilePath && autoSaveDelayMs > 0) {
+                setStatus("正在自动保存上次修改...", "dirty");
+                saveToFile(false, true).catch(() => {});
+              } else {
+                setStatus(isDirty ? "上次有未写入文件的修改" : (currentFilePath ? `已恢复上次笔记` : "已恢复上次草稿"), isDirty ? "dirty" : "saved");
+              }
             } else {
               const draftRes = await window.NoteHost.load_latest_draft().catch(() => null);
               if (draftRes && draftRes.ok && draftRes.data && draftRes.data.payload) {
@@ -2290,27 +2526,38 @@
       }
 
       function toggleSourceMode(forceState) {
-        if (!sourceEditor) return;
+        if (!sourceEditor) {
+          showToast("未找到源码编辑框");
+          return;
+        }
         const next = typeof forceState === "boolean" ? forceState : !isSourceMode;
         if (next === isSourceMode) return;
-        isSourceMode = next;
-        if (isSourceMode) {
-          if (findReplaceCtrl && typeof findReplaceCtrl.close === "function") findReplaceCtrl.close();
-          const md = convertEditorToMarkdown((src) => src);
-          sourceEditor.value = md;
-          sourceEditor.hidden = false;
-          editor.hidden = true;
-          if (insertBar) insertBar.hidden = true;
-          sourceEditor.focus();
-          if (btnToggleSourceMode) btnToggleSourceMode.textContent = "预览模式";
-          showToast("已进入 Markdown 源码模式（Ctrl+Shift+M 返回所见即所得）");
-        } else {
-          syncSourceModeToEditor();
-          sourceEditor.hidden = true;
-          editor.hidden = false;
-          if (insertBar) insertBar.hidden = false;
-          editor.focus();
-          if (btnToggleSourceMode) btnToggleSourceMode.textContent = "源码模式";
+        try {
+          if (next) {
+            if (findReplaceCtrl && typeof findReplaceCtrl.close === "function") findReplaceCtrl.close();
+            const md = convertEditorToMarkdown((src) => src);
+            sourceEditor.value = md;
+            isSourceMode = true;
+            document.body.classList.add("source-mode");
+            sourceEditor.hidden = false;
+            editor.hidden = true;
+            if (insertBar) insertBar.hidden = true;
+            sourceEditor.focus();
+            if (btnToggleSourceMode) btnToggleSourceMode.textContent = "预览模式";
+            showToast("已进入 Markdown 源码模式（Ctrl+Shift+M 返回所见即所得）");
+          } else {
+            syncSourceModeToEditor();
+            isSourceMode = false;
+            document.body.classList.remove("source-mode");
+            sourceEditor.hidden = true;
+            editor.hidden = false;
+            if (insertBar) insertBar.hidden = false;
+            editor.focus();
+            if (btnToggleSourceMode) btnToggleSourceMode.textContent = "源码模式";
+          }
+        } catch (err) {
+          console.error("toggleSourceMode error:", err);
+          showToast("切换源码模式失败：" + (err && err.message ? err.message : err));
         }
       }
 

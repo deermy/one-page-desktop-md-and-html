@@ -6,7 +6,7 @@
 </head>
 <body>
   <article class="page">
-    <h1 class="page-title" id="pageTitle" contenteditable="true">技术笔记标题</h1>
+    <h1 class="page-title" id="pageTitle" contenteditable="true">示例笔记标题</h1>
     <div class="page-meta">
       <span>日期：<span id="metaDate" contenteditable="true"></span></span>
       <span>状态：<span id="metaStatus" contenteditable="true">草稿</span></span>
@@ -14,10 +14,10 @@
     <section class="editor" id="editor" contenteditable="true" spellcheck="false">
       <div class="callout yellow">
         <span class="callout-icon">●</span>
-        <div class="callout-body">一句话结论：先写核心判断与关键约束，再展开数据通路与实现细节。</div>
+        <div class="callout-body">一句话结论：先写核心判断与关键要点，再展开流程与具体细节。</div>
       </div>
 
-      <h2>1. 数据通路 / 流程示意</h2>
+      <h2>1. 流程示意</h2>
       <div class="mermaid-block" contenteditable="false">
         <div class="mermaid-toolbar">
           <button type="button" data-mmd="toggle">编辑源码</button>
@@ -26,25 +26,25 @@
         </div>
         <div class="mermaid-preview"></div>
         <textarea class="mermaid-source" spellcheck="false">flowchart LR
-  A[报文输入] --> B[查表判决]
-  B --> C[标签 / 字段编辑]
-  C --> D[队列输出]</textarea>
+  A[准备输入] --> B[处理]
+  B --> C[复核确认]
+  C --> D[完成输出]</textarea>
         <div class="mermaid-error"></div>
       </div>
 
-      <h2>2. 关键参数与模块对照</h2>
+      <h2>2. 关键要点对照</h2>
       <table>
         <thead>
-          <tr><th>模块</th><th>职责</th><th>关键约束</th></tr>
+          <tr><th>项目</th><th>说明</th><th>备注</th></tr>
         </thead>
         <tbody>
-          <tr><td>Lookup</td><td>匹配表项并给出动作索引</td><td>单拍完成，注意表项优先级</td></tr>
-          <tr><td>Edit</td><td>按动作修改报文头或元数据</td><td>保持校验与长度字段一致</td></tr>
+          <tr><td>要点 A</td><td>简要描述主要职责或目标</td><td>补充前提条件或注意事项</td></tr>
+          <tr><td>要点 B</td><td>简要描述关键内容或步骤</td><td>保持信息与结果一致</td></tr>
         </tbody>
       </table>
 
-      <h2>3. 待办与验证项</h2>
-      <div class="todo-item"><input type="checkbox" /><span>补充边界用例与实测波形截图</span></div>
+      <h2>3. 待办事项</h2>
+      <div class="todo-item"><input type="checkbox" /><span>补充具体内容与参考资料</span></div>
       <p><br /></p>
     </section>
   </article>

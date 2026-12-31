@@ -57,11 +57,25 @@
               <span class="width-val" id="pageWidthVal">780px</span>
             </div>
             <input type="range" class="width-slider" id="pageWidthSlider" min="560" max="1400" step="20" value="780" aria-label="正文宽度" />
-            <div class="width-presets">
+            <div class="width-presets" id="pageWidthPresets">
               <button type="button" class="width-preset-btn" data-w="680">窄</button>
               <button type="button" class="width-preset-btn active" data-w="780">中</button>
               <button type="button" class="width-preset-btn" data-w="1040">宽</button>
               <button type="button" class="width-preset-btn" data-w="full">全宽</button>
+            </div>
+          </div>
+          <div class="topbar-menu-width">
+            <div class="width-head">
+              <span>正文字号</span>
+              <span class="width-val" id="uiZoomVal">自动</span>
+            </div>
+            <input type="range" class="width-slider" id="uiZoomSlider" min="10" max="26" step="1" value="17" aria-label="正文字号" />
+            <div class="width-presets" id="uiZoomPresets">
+              <button type="button" class="width-preset-btn active" data-z="auto">自动</button>
+              <button type="button" class="width-preset-btn" data-z="12">12px</button>
+              <button type="button" class="width-preset-btn" data-z="16">16px</button>
+              <button type="button" class="width-preset-btn" data-z="20">20px</button>
+              <button type="button" class="width-preset-btn" data-z="24">24px</button>
             </div>
           </div>
           <div class="topbar-menu-sep"></div>
@@ -105,8 +119,8 @@
       <div class="sidebar-section-head">
         <div class="sidebar-title">目录大纲</div>
         <div style="display:flex;align-items:center;gap:4px;">
-          <button class="sidebar-mini-btn" id="btnToggleAllToc" title="折叠/展开全部子章节">折叠</button>
-          <button class="sidebar-mini-btn" id="btnCollapseSidebar" title="收起左侧栏 (Ctrl+/)">«</button>
+          <button class="sidebar-mini-btn" id="btnToggleAllToc" title="收起或展开目录大纲">收起目录</button>
+          <button class="sidebar-mini-btn" id="btnCollapseSidebar" title="收起左侧边栏 (Ctrl+/)">收起侧栏</button>
         </div>
       </div>
       <ul class="toc-list" id="tocList"></ul>
@@ -140,10 +154,17 @@
             <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3l5 5-5 5"/></svg>
           </button>
           <div class="insert-bar-items">
-            <button class="btn" data-cmd="p" title="切换为正文">正文</button>
-            <button class="btn" data-cmd="h1" title="一级标题 (Alt+1)">H1</button>
-            <button class="btn" data-cmd="h2" title="二级标题 (Alt+2)">H2</button>
-            <button class="btn" data-cmd="h3" title="三级标题 (Alt+3)">H3</button>
+            <div class="level-group" id="levelGroup">
+              <button class="btn level-toggle-btn" id="btnLevelToggle" type="button" title="展开/收起标题层级选项 (Alt+1~5)" aria-expanded="false">层级 ▾</button>
+              <div class="level-options" id="levelOptions" hidden>
+                <button class="btn" data-cmd="p" title="切换为正文">正文</button>
+                <button class="btn" data-cmd="h1" title="一级标题 (Alt+1)">H1</button>
+                <button class="btn" data-cmd="h2" title="二级标题 (Alt+2)">H2</button>
+                <button class="btn" data-cmd="h3" title="三级标题 (Alt+3)">H3</button>
+                <button class="btn" data-cmd="h4" title="四级标题 (Alt+4)">H4</button>
+                <button class="btn" data-cmd="h5" title="五级标题 (Alt+5)">H5</button>
+              </div>
+            </div>
             <span class="bar-sep"></span>
             <button class="btn" data-cmd="ul" title="无序列表"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="3" cy="4.5" r="1" fill="currentColor" stroke="none"/><path d="M6.5 4.5h7"/><circle cx="3" cy="8" r="1" fill="currentColor" stroke="none"/><path d="M6.5 8h7"/><circle cx="3" cy="11.5" r="1" fill="currentColor" stroke="none"/><path d="M6.5 11.5h7"/></svg>列表</button>
             <button class="btn" data-cmd="todo" title="插入待办项"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M5.5 8.2l1.8 1.8 3.2-3.6" stroke-linecap="round"/></svg>待办</button>
@@ -173,7 +194,6 @@
     <div class="statusbar-group">
       <span id="statSourceTpl" class="stat-tpl"></span>
       <button type="button" id="btnToggleSourceMode" class="stat-dir-tag" title="切换所见即所得 / Markdown 源码模式 (Ctrl+Shift+M)">源码模式</button>
-      <button type="button" id="btnOpenNoteDir" class="stat-dir-tag" title="在资源管理器中打开并选中该文件" hidden>打开文件夹</button>
       <span>Ctrl+K 命令 · Ctrl+F 查找 · Ctrl+S 保存</span>
     </div>
   </footer>
@@ -182,11 +202,10 @@
   <input type="file" id="openHtmlInput" accept=".html,.htm" hidden />
   <input type="file" id="importMdInput" accept=".md,.markdown,.txt" hidden />
 
+  <div class="line-level-badge" id="lineLevelBadge" aria-hidden="true" hidden></div>
+
   <div class="sel-toolbar" id="selToolbar" role="toolbar" aria-label="文本编辑工具栏">
-    <button type="button" data-fmt="p" title="切换为正文">T</button>
-    <button type="button" data-fmt="h1" title="切换为一级标题 (Alt+1)">H1</button>
-    <button type="button" data-fmt="h2" title="切换为二级标题 (Alt+2)">H2</button>
-    <button type="button" data-fmt="h3" title="切换为三级标题 (Alt+3)">H3</button>
+    <button type="button" id="btnSelLevelToggle" title="展开/收起标题层级选项 (Alt+1~5)" aria-expanded="false">层级 ▾</button>
     <span class="sel-sep"></span>
     <button type="button" data-fmt="bold" title="加粗"><b>B</b></button>
     <button type="button" data-fmt="italic" title="斜体"><i>I</i></button>
@@ -196,6 +215,14 @@
     <button type="button" data-fmt="code" title="行内代码">&lt;/&gt;</button>
     <button type="button" data-fmt="hilite" title="黄色高亮">高亮</button>
     <button type="button" data-fmt="removeFormat" title="清除格式">清除</button>
+  </div>
+  <div class="level-options" id="selLevelOptions" hidden>
+    <button type="button" class="btn" data-sel-lvl="p" title="切换为正文">正文</button>
+    <button type="button" class="btn" data-sel-lvl="h1" title="一级标题 (Alt+1)">H1</button>
+    <button type="button" class="btn" data-sel-lvl="h2" title="二级标题 (Alt+2)">H2</button>
+    <button type="button" class="btn" data-sel-lvl="h3" title="三级标题 (Alt+3)">H3</button>
+    <button type="button" class="btn" data-sel-lvl="h4" title="四级标题 (Alt+4)">H4</button>
+    <button type="button" class="btn" data-sel-lvl="h5" title="五级标题 (Alt+5)">H5</button>
   </div>
 
   <!-- Ctrl+K 命令面板 -->
