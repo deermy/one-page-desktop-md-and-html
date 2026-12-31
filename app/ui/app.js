@@ -335,6 +335,8 @@
         try { updateStats(); } catch (e) { console.error("updateStats failed:", e); }
         try { renderAllMermaid(); } catch (e) { console.error("renderAllMermaid failed:", e); }
         renderRichDecorations();
+        lastCommittedHtml = serializeEditorBodyClean();
+        updateUndoRedoButtons();
       }
 
       // ensureLazyImages 已拆分至 utils.js
@@ -383,10 +385,73 @@
         }
       }
 
-      const editorHistory = window.YYTHistory ? window.YYTHistory.createHistory() : null;
-      function pushUndoSnapshot() {
-        if (editorHistory) editorHistory.push(serializeEditorBodyClean());
+      const btnUndo = document.getElementById("btnUndo");
+      const btnRedo = document.getElementById("btnRedo");
+      const editorHistory = window.YYTHistory ? window.YYTHistory.createHistory(10) : null;
+      let lastCommittedHtml = "";
+      let isApplyingHistory = false;
+
+      function updateUndoRedoButtons() {
+        if (!editorHistory) return;
+        const { undo, redo } = editorHistory.counts();
+        if (btnUndo) {
+          btnUndo.disabled = undo === 0;
+          btnUndo.title = undo > 0 ? `回退（可回退 ${undo} 步，最多 10 步）` : "暂无可回退步骤";
+        }
+        if (btnRedo) {
+          btnRedo.disabled = redo === 0;
+          btnRedo.title = redo > 0 ? `前进（可前进 ${redo} 步）` : "暂无可前进步骤";
+        }
       }
+
+      function pushUndoSnapshot() {
+        if (!editorHistory || isApplyingHistory) return;
+        const cur = serializeEditorBodyClean();
+        editorHistory.push(cur);
+        lastCommittedHtml = cur;
+        updateUndoRedoButtons();
+      }
+
+      function performUndo() {
+        if (!editorHistory) return;
+        const cur = serializeEditorBodyClean();
+        const prev = editorHistory.undo(cur);
+        if (prev === null) return;
+        isApplyingHistory = true;
+        editor.innerHTML = sanitizeHtml(prev);
+        lastCommittedHtml = serializeEditorBodyClean();
+        renderAllMermaid();
+        renderRichDecorations();
+        rebuildTOC();
+        rebuildTodos();
+        updateStats();
+        isApplyingHistory = false;
+        updateUndoRedoButtons();
+        scheduleSave(true);
+      }
+
+      function performRedo() {
+        if (!editorHistory) return;
+        const cur = serializeEditorBodyClean();
+        const next = editorHistory.redo(cur);
+        if (next === null) return;
+        isApplyingHistory = true;
+        editor.innerHTML = sanitizeHtml(next);
+        lastCommittedHtml = serializeEditorBodyClean();
+        renderAllMermaid();
+        renderRichDecorations();
+        rebuildTOC();
+        rebuildTodos();
+        updateStats();
+        isApplyingHistory = false;
+        updateUndoRedoButtons();
+        scheduleSave(true);
+      }
+
+      btnUndo?.addEventListener("mousedown", (e) => e.preventDefault());
+      btnRedo?.addEventListener("mousedown", (e) => e.preventDefault());
+      btnUndo?.addEventListener("click", performUndo);
+      btnRedo?.addEventListener("click", performRedo);
 
       function renderRichDecorations() {
         try { window.YYTCodeHighlight?.highlightAllInEditor(editor); } catch (e) {}
@@ -420,11 +485,19 @@
         }
       }
 
-      function scheduleSave() {
+      function scheduleSave(skipHistory = false) {
         isDirty = true;
         updateBadgeAndTitle();
         updateSourceTplBadge();
         clearTimeout(saveTimer);
+        if (!skipHistory && !isApplyingHistory && editorHistory) {
+          const curHtml = serializeEditorBodyClean();
+          if (lastCommittedHtml && lastCommittedHtml !== curHtml) {
+            editorHistory.push(lastCommittedHtml);
+            updateUndoRedoButtons();
+          }
+          lastCommittedHtml = curHtml;
+        }
         if (autoSaveDelayMs > 0) {
           setStatus("草稿暂存中...", "dirty");
           saveTimer = setTimeout(() => {
@@ -760,9 +833,13 @@
           closeSelLevelOptions();
           return;
         }
-        const halfW = Math.max(selToolbar.offsetWidth / 2 || 160, 140);
-        const left = Math.min(Math.max(rect.left + rect.width / 2, halfW + 8), window.innerWidth - halfW - 8);
-        const top = Math.max(rect.top - 10, 56);
+        const startRange = range.cloneRange();
+        startRange.collapse(true);
+        const startRect = startRange.getBoundingClientRect();
+        const anchorRect = (startRect && (startRect.left > 0 || startRect.top > 0)) ? startRect : rect;
+        const barW = selToolbar.offsetWidth || 320;
+        const left = Math.min(Math.max(anchorRect.left, 8), Math.max(8, window.innerWidth - barW - 8));
+        const top = Math.max(anchorRect.top - 10, 56);
         selToolbar.style.left = `${left}px`;
         selToolbar.style.top = `${top}px`;
         selToolbar.classList.add("open");
@@ -770,12 +847,29 @@
       }
 
       let resizeRaf = null;
+      let wasNarrowWin = window.innerWidth <= 1024;
+      function syncAutoCollapseForViewport() {
+        const isNarrow = window.innerWidth <= 1024;
+        if (isNarrow === wasNarrowWin) return;
+        wasNarrowWin = isNarrow;
+        if (isNarrow) {
+          applySidebarCollapsed(true, false);
+          if (insertBar) insertBar.classList.add("collapsed");
+          if (typeof syncInsertBarToggleLabel === "function") syncInsertBarToggleLabel();
+          if (typeof closeLevelOptions === "function") closeLevelOptions();
+        } else {
+          if (localStorage.getItem(SIDEBAR_KEY) !== "1") applySidebarCollapsed(false, false);
+          if (insertBar && localStorage.getItem(INSERT_BAR_KEY) !== "1") insertBar.classList.remove("collapsed");
+          if (typeof syncInsertBarToggleLabel === "function") syncInsertBarToggleLabel();
+        }
+      }
       document.addEventListener("selectionchange", updateSelToolbar);
       window.addEventListener("scroll", () => { if (selToolbar.classList.contains("open")) updateSelToolbar(); }, true);
       window.addEventListener("resize", () => {
         if (resizeRaf) return;
         resizeRaf = requestAnimationFrame(() => {
           resizeRaf = null;
+          syncAutoCollapseForViewport();
           if (selToolbar.classList.contains("open")) updateSelToolbar();
           updateLineLevelBadge();
           if (levelOptions && !levelOptions.hidden && btnLevelToggle) {
@@ -1681,14 +1775,23 @@
       const insertBar = document.getElementById("insertBar");
       const btnToggleInsertBar = document.getElementById("btnToggleInsertBar");
       const INSERT_BAR_KEY = "notion_html_note_insert_bar_collapsed";
+      function syncInsertBarToggleLabel() {
+        if (!btnToggleInsertBar || !insertBar) return;
+        const collapsed = insertBar.classList.contains("collapsed");
+        btnToggleInsertBar.textContent = collapsed ? "‹ 排版" : "›";
+        btnToggleInsertBar.title = collapsed ? "展开快捷排版栏" : "收起快捷排版栏";
+      }
       if (insertBar && localStorage.getItem(INSERT_BAR_KEY) === "1") {
         insertBar.classList.add("collapsed");
       }
+      syncInsertBarToggleLabel();
       btnToggleInsertBar?.addEventListener("mousedown", (e) => e.preventDefault());
       btnToggleInsertBar?.addEventListener("click", (e) => {
         e.stopPropagation();
         if (!insertBar) return;
         const collapsed = insertBar.classList.toggle("collapsed");
+        syncInsertBarToggleLabel();
+        if (collapsed && typeof closeLevelOptions === "function") closeLevelOptions();
         try { localStorage.setItem(INSERT_BAR_KEY, collapsed ? "1" : "0"); } catch (_) {}
       });
       const btnLevelToggle = document.getElementById("btnLevelToggle");
@@ -1746,19 +1849,25 @@
       });
 
       const sidebarBackdrop = document.getElementById("sidebarBackdrop");
+      const toggleSidebarBtn = document.getElementById("toggleSidebar");
       const SIDEBAR_KEY = "yyt_sidebar_collapsed";
       function applySidebarCollapsed(collapsed, persist = false) {
-        sidebar.classList.toggle("collapsed", Boolean(collapsed));
-        if (sidebarBackdrop) sidebarBackdrop.classList.toggle("open", !collapsed && window.innerWidth <= 900);
+        const isCollapsed = Boolean(collapsed);
+        sidebar.classList.toggle("collapsed", isCollapsed);
+        document.body.classList.toggle("sidebar-is-collapsed", isCollapsed);
+        if (toggleSidebarBtn) {
+          toggleSidebarBtn.title = isCollapsed ? "展开左侧边栏 (Ctrl+/)" : "收起左侧边栏 (Ctrl+/)";
+        }
+        if (sidebarBackdrop) sidebarBackdrop.classList.toggle("open", !isCollapsed && window.innerWidth <= 900);
         if (persist) {
-          try { localStorage.setItem(SIDEBAR_KEY, collapsed ? "1" : "0"); } catch (_) {}
+          try { localStorage.setItem(SIDEBAR_KEY, isCollapsed ? "1" : "0"); } catch (_) {}
         }
       }
       function toggleSidebarDrawer() {
         applySidebarCollapsed(!sidebar.classList.contains("collapsed"), true);
       }
-      document.getElementById("toggleSidebar").addEventListener("click", toggleSidebarDrawer);
-      document.getElementById("btnCollapseSidebar")?.addEventListener("click", () => applySidebarCollapsed(true, true));
+      toggleSidebarBtn?.addEventListener("mousedown", (e) => e.preventDefault());
+      toggleSidebarBtn?.addEventListener("click", toggleSidebarDrawer);
       sidebarBackdrop?.addEventListener("click", () => applySidebarCollapsed(true, false));
       if (window.innerWidth <= 900 || localStorage.getItem(SIDEBAR_KEY) === "1") {
         applySidebarCollapsed(true, false);
@@ -1999,38 +2108,12 @@
           { title: "导入 .md 纯文本", meta: "互通", run: () => { importMdInput.value = ""; importMdInput.click(); } },
           { title: "导出 PDF / 打印", meta: "排版优化", run: () => window.print() },
           { title: "切换浅色 / 深色主题", meta: "外观", run: () => btnTheme.click() },
-          { title: "切换源码模式 / 所见即所得", meta: "Ctrl+Shift+M", run: () => toggleSourceMode() },
+          { title: "切换源码模式 / 所见即所得", meta: "Ctrl+E", run: () => toggleSourceMode() },
           { title: "查找 / 替换文本", meta: "Ctrl+F / Ctrl+H", run: () => findReplaceCtrl?.open(false) },
           { title: "切换专注模式", meta: "写作", run: () => { if (chkFocusMode) { chkFocusMode.checked = !chkFocusMode.checked; applyFocusMode(chkFocusMode.checked); } } },
           { title: "切换打字机模式", meta: "写作", run: () => { if (chkTypewriterMode) { chkTypewriterMode.checked = !chkTypewriterMode.checked; applyTypewriterMode(chkTypewriterMode.checked); } } },
-          { title: "撤回上次块级操作", meta: "Undo", run: () => {
-            if (!editorHistory) return;
-            const prev = editorHistory.undo(serializeEditorBodyClean());
-            if (prev !== null) {
-              editor.innerHTML = sanitizeHtml(prev);
-              renderAllMermaid();
-              renderRichDecorations();
-              rebuildTOC();
-              scheduleSave();
-              showToast("已撤回上次块级操作");
-            } else {
-              showToast("没有可撤回的块级操作");
-            }
-          } },
-          { title: "重做块级操作", meta: "Redo", run: () => {
-            if (!editorHistory) return;
-            const next = editorHistory.redo(serializeEditorBodyClean());
-            if (next !== null) {
-              editor.innerHTML = sanitizeHtml(next);
-              renderAllMermaid();
-              renderRichDecorations();
-              rebuildTOC();
-              scheduleSave();
-              showToast("已重做块级操作");
-            } else {
-              showToast("没有可重做的块级操作");
-            }
-          } },
+          { title: "撤回上次操作", meta: "Undo", run: performUndo },
+          { title: "重做操作", meta: "Redo", run: performRedo },
           { title: "使用指南", meta: "帮助", run: () => helpModal?.classList.add("open") },
           { title: "显隐侧栏", meta: "Ctrl+/", run: () => sidebar.classList.toggle("collapsed") },
           { title: "插入图片", meta: "插入", run: () => { imgFileInput.value = ""; imgFileInput.click(); } },
@@ -2340,7 +2423,7 @@
         } else if (mod && e.key.toLowerCase() === "s") {
           e.preventDefault();
           saveToFile(e.shiftKey);
-        } else if (mod && e.shiftKey && e.key.toLowerCase() === "m") {
+        } else if (mod && !e.shiftKey && e.key.toLowerCase() === "e") {
           e.preventDefault();
           toggleSourceMode();
         } else if (mod && !e.shiftKey && e.key.toLowerCase() === "f") {
@@ -2544,7 +2627,7 @@
             if (insertBar) insertBar.hidden = true;
             sourceEditor.focus();
             if (btnToggleSourceMode) btnToggleSourceMode.textContent = "预览模式";
-            showToast("已进入 Markdown 源码模式（Ctrl+Shift+M 返回所见即所得）");
+            showToast("已进入 Markdown 源码模式（Ctrl+E 返回所见即所得）");
           } else {
             syncSourceModeToEditor();
             isSourceMode = false;
@@ -2655,7 +2738,7 @@
         window.YYTEditorExtras.initSlashMenu(editor, { runInsertCmd, insertWidgetInstance });
         findReplaceCtrl = window.YYTEditorExtras.initFindReplace(editor, scheduleSave);
         window.YYTEditorExtras.initTableEnhancements(editor, scheduleSave);
-        window.YYTEditorExtras.initCodeBlockCopy(editor);
+        window.YYTEditorExtras.initCodeBlockCopy(editor, scheduleSave);
       }
 
       editor.addEventListener("focusout", (e) => {

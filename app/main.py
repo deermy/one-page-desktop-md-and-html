@@ -1272,7 +1272,42 @@ class NoteHostAPI:
         except Exception:
             return _ok(None)
 
+def _apply_win32_window_icon(icon_path: pathlib.Path, title_hint: str = "一叶台") -> None:
+    """Explicitly apply WM_SETICON (small + big) so Windows taskbar shows our custom .ico."""
+    if sys.platform != "win32" or not icon_path.exists():
+        return
+    try:
+        import ctypes
+        user32 = ctypes.windll.user32
+        hwnd = user32.FindWindowW(None, title_hint)
+        if not hwnd:
+            return
+        IMAGE_ICON = 1
+        LR_LOADFROMFILE = 0x0010
+        WM_SETICON = 0x0080
+        ICON_SMALL = 0
+        ICON_BIG = 1
+        user32.LoadImageW.restype = ctypes.c_void_p
+        user32.LoadImageW.argtypes = [ctypes.c_void_p, ctypes.c_wchar_p, ctypes.c_uint, ctypes.c_int, ctypes.c_int, ctypes.c_uint]
+        user32.SendMessageW.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_size_t, ctypes.c_void_p]
+        path_str = str(icon_path.resolve())
+        h_big = user32.LoadImageW(None, path_str, IMAGE_ICON, 256, 256, LR_LOADFROMFILE)
+        h_small = user32.LoadImageW(None, path_str, IMAGE_ICON, 32, 32, LR_LOADFROMFILE)
+        if h_big:
+            user32.SendMessageW(hwnd, WM_SETICON, ICON_BIG, h_big)
+        if h_small:
+            user32.SendMessageW(hwnd, WM_SETICON, ICON_SMALL, h_small)
+    except Exception:
+        pass
+
+
 def main() -> None:
+    if sys.platform == "win32":
+        try:
+            import ctypes
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("yiyetai.note.desktop")
+        except Exception:
+            pass
     _ensure_dirs()
     cfg = _read_config_raw()
     win_cfg = cfg.get("window", {})
@@ -1324,7 +1359,18 @@ def main() -> None:
     if hasattr(window.events, "restored"):
         window.events.restored += _on_restored
     window.events.closing += _on_closing
-    webview.start(debug=("--debug" in sys.argv))
+    icon_path = APP_DIR / "app.ico"
+
+    def _on_shown() -> None:
+        _apply_win32_window_icon(icon_path, "一叶台")
+
+    if hasattr(window.events, "shown"):
+        window.events.shown += _on_shown
+
+    webview.start(
+        debug=("--debug" in sys.argv),
+        icon=str(icon_path) if icon_path.exists() else None,
+    )
 
 
 if __name__ == "__main__":

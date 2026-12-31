@@ -7,7 +7,8 @@
 
   const MAX_STACK = 40;
 
-  function createHistory() {
+  function createHistory(maxSteps = 10) {
+    const limit = Math.max(1, Number(maxSteps) || 10);
     let undoStack = [];
     let redoStack = [];
 
@@ -15,7 +16,7 @@
       if (typeof snapshot !== "string") return;
       if (undoStack.length && undoStack[undoStack.length - 1] === snapshot) return;
       undoStack.push(snapshot);
-      if (undoStack.length > MAX_STACK) undoStack.shift();
+      if (undoStack.length > limit) undoStack.shift();
       redoStack = [];
     }
 

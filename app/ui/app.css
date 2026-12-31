@@ -462,6 +462,34 @@ body.no-tab-bar {
   transition: margin-left 0.2s ease, opacity 0.2s ease;
 }
 
+/* 顶栏左侧图标按钮组（侧栏 / 回退 / 前进，统一笔触与零蓝框） */
+.topbar-nav-btn {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  justify-content: center;
+  color: var(--text-muted);
+  outline: none;
+}
+.topbar-nav-btn:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--bg-hover);
+}
+.topbar-nav-btn:focus,
+.topbar-nav-btn:focus-visible {
+  outline: none !important;
+  box-shadow: none !important;
+}
+.topbar-nav-btn:disabled {
+  opacity: 0.32;
+  cursor: default;
+}
+.history-btn-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
 .sidebar.collapsed {
   display: none;
 }
@@ -778,7 +806,7 @@ body.no-tab-bar {
   opacity: 0.78;
   transition: opacity 0.16s ease, width 0.16s ease;
   max-height: calc(100vh - var(--topbar-h) - var(--tabbar-h) - var(--statusbar-h) - 108px);
-  overflow-y: auto;
+  overflow: visible;
 }
 
 .insert-bar:hover,
@@ -793,41 +821,66 @@ body.no-tab-bar {
 }
 
 .insert-bar-toggle {
-  height: 28px;
+  position: absolute;
+  top: 50%;
+  left: -24px;
+  transform: translateY(-50%);
+  width: 24px;
+  height: 54px;
   padding: 0 !important;
   justify-content: center !important;
+  border: 1px solid var(--border) !important;
+  border-right: none !important;
+  border-radius: 8px 0 0 8px !important;
+  background: var(--bg) !important;
+  box-shadow: -2px 0 8px rgba(36, 34, 30, 0.06);
+  font-size: 16px !important;
+  font-weight: 700;
+  line-height: 1;
   color: var(--text-muted);
   outline: none;
+  display: inline-flex !important;
+  align-items: center;
+  white-space: nowrap;
 }
-
+.insert-bar-toggle:hover {
+  color: var(--text);
+  background: var(--bg-hover) !important;
+}
 .insert-bar-toggle:focus,
 .insert-bar-toggle:focus-visible {
   outline: none !important;
-  box-shadow: none !important;
-}
-
-.insert-bar-toggle svg {
-  width: 16px;
-  height: 16px;
-  flex-shrink: 0;
+  box-shadow: -2px 0 8px rgba(36, 34, 30, 0.06) !important;
 }
 
 .insert-bar.collapsed {
-  width: 38px;
+  width: auto;
+  min-width: 40px;
   padding: 4px;
-  opacity: 0.85;
+  opacity: 0.96;
 }
 
 .insert-bar.collapsed .insert-bar-items {
   display: none;
 }
 
-.insert-bar.collapsed .insert-bar-toggle svg {
-  transform: rotate(180deg);
+.insert-bar.collapsed .insert-bar-toggle {
+  position: static;
+  transform: none;
+  width: auto;
+  height: 30px;
+  border: none !important;
+  border-radius: 6px !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  font-size: 13px !important;
+  font-weight: 600;
+  padding: 0 8px !important;
+  white-space: nowrap;
 }
 
 .insert-bar .btn {
-  justify-content: flex-start;
+  justify-content: center;
   height: 30px;
   padding: 0 7px;
   font-size: 13.5px;
@@ -1288,7 +1341,7 @@ figure.img-block:focus-within .img-actions {
   border: 1px solid var(--border);
   border-radius: 8px;
   box-shadow: var(--shadow-md);
-  transform: translate(-50%, -100%);
+  transform: translate(0, -100%);
 }
 
 .sel-toolbar.open { display: flex; }
@@ -1793,16 +1846,28 @@ figure.img-block:focus-within .img-actions {
 .widget-instance.editing .widget-source { display: block; }
 
 /* ===== 响应式布局（避免窄窗悬浮条与组件按钮重叠） ===== */
+/* 1280x720 / 1366x768 等小屏笔记本适度紧凑 */
+@media (max-width: 1366px) {
+  .main { padding: 18px 20px 64px; }
+  .page { padding: 32px 34px 48px; }
+  .topbar { padding: 0 10px; }
+  .btn { padding: 0 8px; font-size: 13px; }
+  .insert-bar { right: 10px; width: 72px; }
+  .insert-bar .btn { font-size: 12px; padding: 0 5px; }
+}
+
 @media (max-width: 980px) {
-  .save-status, .btn-hint { display: none; }
+  .save-status, .btn-hint, .line-level-badge { display: none !important; }
   .doc-badge { max-width: 130px; }
+  .topbar-right { gap: 2px; }
+  .topbar .btn { font-size: 12.5px; padding: 0 7px; }
 }
 
 @media (max-width: 900px) {
-  .main { padding: 14px 8px 92px; }
+  .main { padding: 12px 8px 92px; }
   .page {
     width: calc(100% - 8px);
-    padding: 24px 18px 42px;
+    padding: 22px 16px 40px;
     border-radius: 8px;
   }
   .sidebar {
@@ -1810,21 +1875,22 @@ figure.img-block:focus-within .img-actions {
     top: calc(var(--topbar-h) + var(--tabbar-h));
     left: 0;
     bottom: 0;
-    z-index: 40;
-    height: calc(100vh - var(--topbar-h) - var(--tabbar-h));
+    z-index: 50;
+    height: calc(100vh - var(--topbar-h) - var(--tabbar-h) - var(--statusbar-h));
     box-shadow: 4px 0 20px rgba(0, 0, 0, 0.14);
   }
   .sidebar:not(.collapsed) ~ .sidebar-backdrop,
   .sidebar-backdrop.open {
     display: block;
   }
-  /* 窄窗：快捷插入条置底左侧，组件按钮保留在右侧，彻底避免重叠 */
+  /* 窄窗：快捷插入条置底左侧，取消垂直居中 transform，避免重叠 */
   .insert-bar {
     position: fixed;
     left: 10px;
-    right: 98px;
-    bottom: 38px;
+    right: 96px;
+    bottom: 40px;
     top: auto;
+    transform: none;
     width: auto;
     max-height: none;
     flex-direction: row;
@@ -1832,13 +1898,33 @@ figure.img-block:focus-within .img-actions {
     overflow-x: auto;
     opacity: 0.96;
   }
+  .insert-bar.collapsed {
+    left: auto;
+    right: 102px;
+    width: auto;
+    padding: 4px;
+    overflow: visible;
+    opacity: 0.98;
+  }
+  .insert-bar.collapsed .insert-bar-items {
+    display: none;
+  }
   .insert-bar-items {
     flex-direction: row;
     flex-wrap: nowrap;
     align-items: center;
   }
   .insert-bar-toggle {
-    display: none;
+    position: static;
+    transform: none;
+    width: auto;
+    height: 28px;
+    border: none !important;
+    border-radius: 6px !important;
+    box-shadow: none !important;
+    background: transparent !important;
+    padding: 0 6px !important;
+    flex-shrink: 0;
   }
   .insert-bar .bar-sep {
     width: 1px;
@@ -1847,12 +1933,18 @@ figure.img-block:focus-within .img-actions {
   }
   .widget-fab-wrap {
     right: 10px;
-    bottom: 38px;
+    bottom: 40px;
+  }
+  .statusbar-group:last-child > span:last-child {
+    display: none;
   }
 }
 
 @media (max-width: 720px) {
   .doc-badge { display: none; }
+  .top-dir-btn { display: none !important; }
+  .statusbar { padding: 0 10px; font-size: 11.5px; }
+  .statusbar-group { gap: 8px; }
 }
 
 /* ===== 打印与导出 PDF 排版优化 ===== */
@@ -2196,7 +2288,8 @@ body.focus-mode .editor > *:hover {
   color: var(--text-muted);
   text-transform: lowercase;
 }
-.code-copy-btn {
+.code-copy-btn,
+.code-del-btn {
   padding: 2px 6px;
   border: none;
   border-radius: 4px;
@@ -2205,8 +2298,14 @@ body.focus-mode .editor > *:hover {
   font-size: 11.5px;
   cursor: pointer;
 }
+.code-del-btn {
+  color: var(--danger);
+}
 .code-copy-btn:hover {
   background: var(--bg-hover, rgba(31, 95, 175, 0.1));
+}
+.code-del-btn:hover {
+  background: var(--bg-callout-danger, rgba(181, 72, 66, 0.12));
 }
 
 

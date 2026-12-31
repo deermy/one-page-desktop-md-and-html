@@ -473,14 +473,18 @@
   }
 
   // ================= P2-12: 代码块悬浮语言标签与复制按钮（零保存污染） =================
-  function initCodeBlockCopy(editor) {
+  function initCodeBlockCopy(editor, scheduleSave) {
     const btn = document.createElement("div");
     btn.className = "code-hover-bar";
     btn.hidden = true;
-    btn.innerHTML = '<span class="code-hover-lang"></span><button type="button" class="code-copy-btn">复制</button>';
+    btn.innerHTML =
+      '<span class="code-hover-lang"></span>' +
+      '<button type="button" class="code-copy-btn">复制</button>' +
+      '<button type="button" class="code-del-btn" title="删除此代码块">删除</button>';
     document.body.appendChild(btn);
     const langEl = btn.querySelector(".code-hover-lang");
     const copyBtn = btn.querySelector(".code-copy-btn");
+    const delBtn = btn.querySelector(".code-del-btn");
     let activePre = null;
 
     editor.addEventListener("pointerover", (e) => {
@@ -513,6 +517,23 @@
       }).catch(() => {
         showToast("复制失败，请手动选中复制");
       });
+    });
+
+    delBtn?.addEventListener("click", () => {
+      if (!activePre) return;
+      const victim = activePre;
+      const parent = victim.parentNode;
+      const nextSibling = victim.nextSibling;
+      victim.remove();
+      activePre = null;
+      btn.hidden = true;
+      if (typeof scheduleSave === "function") scheduleSave();
+      showToast("已删除代码块", "撤销", () => {
+        if (parent) {
+          parent.insertBefore(victim, nextSibling && nextSibling.parentNode === parent ? nextSibling : null);
+          if (typeof scheduleSave === "function") scheduleSave();
+        }
+      }, 6000);
     });
   }
 
