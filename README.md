@@ -20,11 +20,13 @@
 
 ## 快速开始
 
-### 方式一：下载 Windows 便携版（推荐，免装 Python）
+### 方式一：Windows 安装包（推荐，免装 Python）
 
-前往 [Releases](https://github.com/deermy/one-page-desktop-md-and-html/releases/latest) 下载 `YiYeTai-one-page-desktop-v1.0.0-win-x64.zip`，解压后双击 **`一叶台.exe`** 即可使用。
+前往 [Releases](https://github.com/deermy/one-page-desktop-md-and-html/releases/latest) 下载：
+- **安装包（推荐）**：`YiYeTai-one-page-desktop-v1.0.0-win-x64-Setup.exe`（自动创建快捷方式与卸载项，免管理员权限，避免 `.zip` 解压后 `.dll` 被锁定）
+- **便携版**：`YiYeTai-one-page-desktop-v1.0.0-win-x64.zip`（解压后双击 **`一叶台.exe`** 即可使用，包内已附带 `一叶台.exe.config`）
 
-> 若遇 Windows SmartScreen 拦截提示，点击「更多信息 → 仍要运行」；若仍提示被锁定，右键 `.zip`「属性 → 勾选解除锁定」后再解压。包内已附带 `一叶台.exe.config`（`loadFromRemoteSources`）降低直接解压后的加载拦截。
+> 若遇 Windows SmartScreen 拦截提示，点击「更多信息 → 仍要运行」；使用便携版 `.zip` 若仍提示被锁定，右键 `.zip`「属性 → 勾选解除锁定」后再解压。
 
 ### 方式二：从源码运行
 
