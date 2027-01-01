@@ -147,6 +147,19 @@
       refreshWidgetLists();
     });
 
+    // 点击面板与入口按钮外部、或按 Esc 时自动收起悬浮小组件面板
+    document.addEventListener("click", (e) => {
+      if (!widgetDock || widgetDock.hidden) return;
+      if (widgetDock.contains(e.target) || (widgetFab && widgetFab.contains(e.target))) return;
+      widgetDock.hidden = true;
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        if (widgetDock && !widgetDock.hidden) widgetDock.hidden = true;
+        widgetModal?.classList.remove("open");
+      }
+    });
+
     return { insertWidgetInstance, refreshWidgetLists, openWidgetModal };
   }
 

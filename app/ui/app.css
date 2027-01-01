@@ -69,15 +69,24 @@ html, body {
   -webkit-font-smoothing: antialiased;
 }
 
+button:focus,
 button:focus-visible,
-input:focus-visible,
+.btn:focus,
 .btn:focus-visible,
+.topbar-menu-item:focus,
 .topbar-menu-item:focus-visible,
+.recent-item:focus,
 .recent-item:focus-visible,
+.sidebar-mini-btn:focus,
 .sidebar-mini-btn:focus-visible,
+.toc-item a:focus,
 .toc-item a:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
+  outline: none !important;
+  box-shadow: none !important;
+}
+
+input:focus-visible {
+  outline: none;
 }
 
 /* ===== 顶部极简工具栏 ===== */
@@ -463,6 +472,19 @@ body.no-tab-bar {
 }
 
 /* 顶栏左侧图标按钮组（侧栏 / 回退 / 前进，统一笔触与零蓝框） */
+/* Lucide 离线矢量图标统一尺寸与笔触 */
+.lucide {
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.75;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+.topbar-nav-btn .lucide {
+  width: 16px;
+  height: 16px;
+}
+
 .topbar-nav-btn {
   width: 30px;
   height: 30px;

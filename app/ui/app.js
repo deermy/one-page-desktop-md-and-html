@@ -203,7 +203,7 @@
 
       // 通用提示 / 弹窗 / 关闭脏页签已拆分至 dialogs.js (window.YYTDialogs)
 
-      // 自动编号：连续新建不会出现多个同名“技术笔记标题”
+      // 自动编号：连续新建不会出现多个同名“示例笔记标题”
       function nextUntitledTitle(base = "未命名笔记") {
         const used = new Set(tabs.map((t) => (t.title || "").trim()));
         if (!used.has(base)) return base;
@@ -1720,7 +1720,7 @@
         setStatus("已导入 Markdown");
       }
 
-      document.getElementById("btnImportMd").addEventListener("click", () => {
+      document.getElementById("btnImportMd")?.addEventListener("click", () => {
         importMdInput.value = "";
         importMdInput.click();
       });
@@ -1889,10 +1889,10 @@
           }
           const fmt = res.data.format === "md" ? "md" : "html";
           const isBlank = name.includes("空白");
-          const fallbackTitle = isBlank ? nextUntitledTitle("未命名笔记") : nextUntitledTitle("技术示例笔记");
+          const fallbackTitle = isBlank ? nextUntitledTitle("未命名笔记") : nextUntitledTitle("示例笔记");
           const payload = parseOpenedContentToPayload(res.data.content, fmt, fallbackTitle);
           if (isBlank) payload.title = escapeHtml(fallbackTitle);
-          else if (stripTags(payload.title) === "技术笔记标题") payload.title = escapeHtml(fallbackTitle);
+          else if (stripTags(payload.title) === "示例笔记标题" || stripTags(payload.title) === "技术笔记标题") payload.title = escapeHtml(fallbackTitle);
           if (!stripTags(payload.date)) payload.date = new Date().toISOString().slice(0, 10);
           addAndActivateTab({
             title: stripTags(payload.title) || fallbackTitle,
@@ -2197,6 +2197,7 @@
         btnNewMenu.addEventListener("click", (e) => {
           e.stopPropagation();
           closeFileMenu();
+          closeExportMenu();
           const open = newMenu.classList.toggle("open");
           btnNewMenu.setAttribute("aria-expanded", open ? "true" : "false");
         });
@@ -2358,6 +2359,28 @@
         });
       }
 
+      const exportMenuWrap = document.getElementById("exportMenuWrap");
+      const btnExportMenu = document.getElementById("btnExportMenu");
+      const exportMenu = document.getElementById("exportMenu");
+      function closeExportMenu() {
+        if (!exportMenu) return;
+        exportMenu.classList.remove("open");
+        btnExportMenu?.setAttribute("aria-expanded", "false");
+      }
+      if (btnExportMenu && exportMenu) {
+        btnExportMenu.addEventListener("click", (e) => {
+          e.stopPropagation();
+          closeNewMenu();
+          closeFileMenu();
+          const open = exportMenu.classList.toggle("open");
+          btnExportMenu.setAttribute("aria-expanded", open ? "true" : "false");
+        });
+        exportMenu.addEventListener("click", (e) => {
+          if (e.target.closest(".topbar-menu-check")) return;
+          closeExportMenu();
+        });
+      }
+
       const fileMenuWrap = document.getElementById("fileMenuWrap");
       const btnFileMenu = document.getElementById("btnFileMenu");
       const fileMenu = document.getElementById("fileMenu");
@@ -2368,6 +2391,7 @@
       btnFileMenu.addEventListener("click", (e) => {
         e.stopPropagation();
         closeNewMenu();
+        closeExportMenu();
         const open = fileMenu.classList.toggle("open");
         btnFileMenu.setAttribute("aria-expanded", open ? "true" : "false");
       });
@@ -2378,11 +2402,13 @@
       document.addEventListener("click", (e) => {
         if (!fileMenuWrap.contains(e.target)) closeFileMenu();
         if (newMenuWrap && !newMenuWrap.contains(e.target)) closeNewMenu();
+        if (exportMenuWrap && !exportMenuWrap.contains(e.target)) closeExportMenu();
       });
       document.addEventListener("keydown", (e) => {
         if (e.key === "Escape") {
           closeFileMenu();
           closeNewMenu();
+          closeExportMenu();
           tplModal?.classList.remove("open");
         }
       });
@@ -2748,5 +2774,6 @@
         }
       });
 
+      try { window.lucide?.createIcons(); } catch (e) {}
       bootstrapApp();
     })();
