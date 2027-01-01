@@ -126,17 +126,34 @@
       '<div class="mermaid-preview"></div>' +
       `<textarea class="mermaid-source" spellcheck="false">${escapeHtml(defaultCode)}</textarea>` +
       '<div class="mermaid-error"></div>';
+    const p = document.createElement("p");
+    p.innerHTML = "<br>";
     const sel = window.getSelection();
+    let topBlock = null;
     if (sel && sel.rangeCount > 0 && editor.contains(sel.anchorNode)) {
-      const range = sel.getRangeAt(0);
-      range.deleteContents();
-      range.insertNode(block);
-      const p = document.createElement("p");
-      p.innerHTML = "<br>";
-      block.after(p);
+      let cur = sel.anchorNode.nodeType === Node.TEXT_NODE ? sel.anchorNode.parentElement : sel.anchorNode;
+      while (cur && cur.parentElement && cur.parentElement !== editor) {
+        cur = cur.parentElement;
+      }
+      if (cur && cur.parentElement === editor) topBlock = cur;
+    }
+    if (topBlock) {
+      const frag = document.createDocumentFragment();
+      frag.appendChild(block);
+      frag.appendChild(p);
+      const isEmptyP = topBlock.tagName === "P" && !(topBlock.textContent || "").trim() && !topBlock.querySelector("img, input");
+      if (isEmptyP) topBlock.replaceWith(frag);
+      else topBlock.after(frag);
     } else {
       editor.appendChild(block);
-      editor.insertAdjacentHTML("beforeend", "<p><br></p>");
+      editor.appendChild(p);
+    }
+    if (sel) {
+      const range = document.createRange();
+      range.setStart(p, 0);
+      range.collapse(true);
+      sel.removeAllRanges();
+      sel.addRange(range);
     }
     renderMermaidBlock(block);
     if (typeof scheduleSave === "function") scheduleSave();

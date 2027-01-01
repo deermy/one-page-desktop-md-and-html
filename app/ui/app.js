@@ -927,11 +927,66 @@
         updateSelToolbar();
       });
 
+      function findTopEditorBlock(node) {
+        let cur = node && node.nodeType === Node.TEXT_NODE ? node.parentElement : node;
+        while (cur && cur.parentElement && cur.parentElement !== editor) {
+          cur = cur.parentElement;
+        }
+        return cur && cur.parentElement === editor ? cur : null;
+      }
+
+      function insertTopLevelNodes(nodes, focusEl, collapseToEnd) {
+        if (!nodes.length) return;
+        const sel = window.getSelection();
+        let topBlock = null;
+        if (sel && sel.rangeCount > 0 && editor.contains(sel.anchorNode)) {
+          topBlock = findTopEditorBlock(sel.anchorNode);
+        }
+        if (topBlock) {
+          const frag = document.createDocumentFragment();
+          nodes.forEach((n) => frag.appendChild(n));
+          const isEmptyP = topBlock.tagName === "P" && !(topBlock.textContent || "").trim() && !topBlock.querySelector("img, input");
+          if (isEmptyP) topBlock.replaceWith(frag);
+          else topBlock.after(frag);
+        } else {
+          nodes.forEach((n) => editor.appendChild(n));
+        }
+        if (sel && focusEl && focusEl.nodeType === Node.ELEMENT_NODE) {
+          const range = document.createRange();
+          if (collapseToEnd) {
+            range.selectNodeContents(focusEl);
+            range.collapse(false);
+          } else {
+            range.setStart(focusEl, 0);
+            range.collapse(true);
+          }
+          sel.removeAllRanges();
+          sel.addRange(range);
+        }
+      }
+
       function insertHtmlAtCursor(html) {
         pushUndoSnapshot();
         editor.focus();
+        const isBlockHtml = /^\s*<(div|table|pre|blockquote|hr|figure|details|ul|ol|h[1-6])\b/i.test(html);
         const sel = window.getSelection();
-        if (sel && sel.rangeCount > 0 && editor.contains(sel.anchorNode)) {
+        if (isBlockHtml) {
+          const tmp = document.createElement("div");
+          tmp.innerHTML = html;
+          const nodes = Array.from(tmp.childNodes);
+          if (!nodes.length) return;
+          let lastEl = nodes[nodes.length - 1];
+          // 若末尾不是空段落且不是普通段落，补一个空行，避免连续插入劈开上一块
+          const isEmptyTrailingP = lastEl && lastEl.nodeType === Node.ELEMENT_NODE && lastEl.tagName === "P" && !(lastEl.textContent || "").trim() && !lastEl.querySelector("img, input");
+          const isNonEmptyP = lastEl && lastEl.nodeType === Node.ELEMENT_NODE && lastEl.tagName === "P" && !isEmptyTrailingP;
+          if (!isEmptyTrailingP && !isNonEmptyP) {
+            const p = document.createElement("p");
+            p.innerHTML = "<br>";
+            nodes.push(p);
+            lastEl = p;
+          }
+          insertTopLevelNodes(nodes, lastEl, isNonEmptyP);
+        } else if (sel && sel.rangeCount > 0 && editor.contains(sel.anchorNode)) {
           document.execCommand("insertHTML", false, html);
         } else {
           editor.insertAdjacentHTML("beforeend", html);
@@ -968,22 +1023,9 @@
         figure.appendChild(img);
         figure.appendChild(caption);
 
-        const sel = window.getSelection();
-        if (sel && sel.rangeCount > 0 && editor.contains(sel.anchorNode)) {
-          const range = sel.getRangeAt(0);
-          range.deleteContents();
-          range.insertNode(figure);
-          const p = document.createElement("p");
-          p.innerHTML = "<br>";
-          figure.after(p);
-          range.setStart(p, 0);
-          range.collapse(true);
-          sel.removeAllRanges();
-          sel.addRange(range);
-        } else {
-          editor.appendChild(figure);
-          editor.insertAdjacentHTML("beforeend", "<p><br></p>");
-        }
+        const p = document.createElement("p");
+        p.innerHTML = "<br>";
+        insertTopLevelNodes([figure, p], p, false);
         scheduleSave();
       }
 
@@ -1048,10 +1090,9 @@
             e.preventDefault();
             const parsed = parseMarkdownFull(plain, "");
             if (parsed.html) {
-              document.execCommand("insertHTML", false, sanitizeHtml(parsed.html));
+              insertHtmlAtCursor(sanitizeHtml(parsed.html));
               renderAllMermaid();
               rebuildTOC();
-              scheduleSave();
               showToast("已按 Markdown 格式智能粘贴（Ctrl+Shift+V 可粘贴纯文本）");
             }
           }
@@ -1761,7 +1802,25 @@
           case "h3": setBlockLevel("h3"); break;
           case "h4": setBlockLevel("h4"); break;
           case "h5": setBlockLevel("h5"); break;
-          case "ul": editor.focus(); document.execCommand("insertUnorderedList"); scheduleSave(); break;
+          case "ul": {
+            editor.focus();
+            const sel = window.getSelection();
+            const topBlock = sel && sel.rangeCount > 0 && editor.contains(sel.anchorNode) ? findTopEditorBlock(sel.anchorNode) : null;
+            if (topBlock && (topBlock.classList.contains("callout") || topBlock.classList.contains("todo-item") || topBlock.tagName === "BLOCKQUOTE")) {
+              pushUndoSnapshot();
+              const ul = document.createElement("ul");
+              const li = document.createElement("li");
+              li.innerHTML = "<br>";
+              ul.appendChild(li);
+              const p = document.createElement("p");
+              p.innerHTML = "<br>";
+              insertTopLevelNodes([ul, p], li, false);
+            } else {
+              document.execCommand("insertUnorderedList");
+            }
+            scheduleSave();
+            break;
+          }
           case "todo": insertHtmlAtCursor('<div class="todo-item"><input type="checkbox" /><span>待办事项</span></div><p><br></p>'); break;
           case "quote": insertHtmlAtCursor("<blockquote>引用内容</blockquote><p><br></p>"); break;
           case "callout": insertHtmlAtCursor('<div class="callout yellow"><span class="callout-icon">📌</span><div class="callout-body">提示内容...</div></div><p><br></p>'); break;
