@@ -51,7 +51,7 @@ INVALID_FILENAME_RE = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
 MAX_RECENT_ITEMS = 20
 
 DEFAULT_CONFIG: dict[str, Any] = {
-    "defaultTemplate": "Notion风格笔记.html",
+    "defaultTemplate": "Notion风格笔记.md",
     "theme": "light",
     "compressImagesOnExport": False,
     "lastSaveDir": "",

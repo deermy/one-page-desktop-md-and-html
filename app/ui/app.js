@@ -54,7 +54,7 @@
       let currentFileFormat = "html"; // "html" | "md"
       let isSaving = false;
       let sourceTemplateName = "";
-      let defaultTemplateName = "Notion风格笔记.html";
+      let defaultTemplateName = "Notion风格笔记.md";
       let currentNoteKey = "draft_" + Date.now().toString(36);
       let isDirty = false;
       let tabs = [];
@@ -134,7 +134,7 @@
         addBtn.className = "tab-add-btn";
         addBtn.textContent = "+";
         addBtn.title = "新建空白笔记页签";
-        addBtn.addEventListener("click", () => createFromTemplate("空白笔记.html", true, true));
+        addBtn.addEventListener("click", () => createFromTemplate("空白笔记.md", true, true));
         tabBar.appendChild(addBtn);
       }
 
@@ -238,7 +238,7 @@
         tabs.splice(idx, 1);
         if (!tabs.length) {
           activeTabId = "";
-          await createFromTemplate("空白笔记.html", true, true);
+          await createFromTemplate("空白笔记.md", true, true);
           return;
         }
         if (id === activeTabId) {
@@ -1975,8 +1975,13 @@
           const isBlank = name.includes("空白");
           const fallbackTitle = isBlank ? nextUntitledTitle("未命名笔记") : nextUntitledTitle("示例笔记");
           const payload = parseOpenedContentToPayload(res.data.content, fmt, fallbackTitle);
-          if (isBlank) payload.title = escapeHtml(fallbackTitle);
-          else if (stripTags(payload.title) === "示例笔记标题" || stripTags(payload.title) === "技术笔记标题") payload.title = escapeHtml(fallbackTitle);
+          if (isBlank) {
+            payload.title = "";
+            payload.status = "";
+            payload.body = "<p><br></p>";
+          } else if (stripTags(payload.title) === "示例笔记标题" || stripTags(payload.title) === "技术笔记标题") {
+            payload.title = escapeHtml(fallbackTitle);
+          }
           if (!stripTags(payload.date)) payload.date = new Date().toISOString().slice(0, 10);
           addAndActivateTab({
             title: stripTags(payload.title) || fallbackTitle,
@@ -2009,7 +2014,7 @@
       }
 
       document.getElementById("btnNewBlank")?.addEventListener("click", () => {
-        createFromTemplate("空白笔记.html", true, true);
+        createFromTemplate("空白笔记.md", true, true);
       });
       document.getElementById("btnNew").addEventListener("click", () => {
         createFromTemplate(defaultTemplateName, true, true);
@@ -2170,7 +2175,7 @@
 
       function buildCommands() {
         const list = [
-          { title: "新建空白笔记", meta: "新建", run: () => createFromTemplate("空白笔记.html", true, true) },
+          { title: "新建空白笔记", meta: "新建", run: () => createFromTemplate("空白笔记.md", true, true) },
           { title: "保存文件", meta: "Ctrl+S", run: () => saveToFile(false) },
           { title: "保存为单个网页文件（离线可打开）", meta: chkCompressExport.checked ? "压缩图片" : "原图", run: () => saveToFile(true) },
           ...(currentFilePath ? [{ title: "在文件夹中显示当前笔记", meta: "文件", run: openCurrentNoteDir }] : []),
