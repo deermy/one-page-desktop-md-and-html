@@ -24,6 +24,8 @@
 
 前往 [Releases](https://github.com/deermy/one-page-desktop-md-and-html/releases/latest) 下载 `YiYeTai-one-page-desktop-v1.0.0-win-x64.zip`，解压后双击 **`一叶台.exe`** 即可使用。
 
+> 若遇 Windows SmartScreen 拦截提示，点击「更多信息 → 仍要运行」；若仍提示被锁定，右键 `.zip`「属性 → 勾选解除锁定」后再解压。包内已附带 `一叶台.exe.config`（`loadFromRemoteSources`）降低直接解压后的加载拦截。
+
 ### 方式二：从源码运行
 
 当前为 **Python + PyWebView**（Windows）：
