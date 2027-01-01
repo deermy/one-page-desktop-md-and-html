@@ -141,7 +141,8 @@
   function tryBlockMarkdownTrigger(editor, block, opts) {
     const { scheduleSave, rebuildTOC, insertMermaidBlock } = opts;
     if (!block || (block.tagName !== "P" && block.tagName !== "DIV")) return false;
-    if (block.classList.contains("todo-item")) return false;
+    if (block.classList.contains("todo-item") || block.classList.contains("callout") || block.classList.contains("callout-body")) return false;
+    if (block.closest && block.closest(".callout, .todo-item, .widget-instance, .mermaid-block")) return false;
     const raw = (block.textContent || "").replace(/\u200B/g, "");
     const before = getCaretTextBeforeInBlock(block);
     if (before === null) return false;
@@ -334,7 +335,7 @@
       if (!block) return;
       const tag = block.tagName.toLowerCase();
 
-      // P0-4：代码块内 Tab / Shift+Tab 缩进与 Ctrl+Enter 跳出
+      // P0-4：代码块内 Tab / Shift+Tab 缩进与 Ctrl+Enter 跳出，空代码块 Backspace 退出
       if (tag === "pre") {
         if (e.key === "Tab") {
           e.preventDefault();
@@ -350,6 +351,15 @@
           placeCaretAtStart(p);
           scheduleSave();
           return;
+        }
+        if (e.key === "Backspace" && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
+          const codeTxt = (block.textContent || "").replace(/[\u200B\r\n]/g, "");
+          if (!codeTxt) {
+            e.preventDefault();
+            replaceBlockWithParagraph(block);
+            scheduleSave();
+            return;
+          }
         }
         return;
       }
@@ -415,10 +425,34 @@
           scheduleSave();
           return;
         }
+        // 空提示框回车 -> 退出并删除提示框，降级为 <p>
+        const emptyCallout = block.closest && block.closest(".callout");
+        if (emptyCallout) {
+          const bodyEl = emptyCallout.querySelector(".callout-body") || emptyCallout;
+          const bodyTxt = (bodyEl.textContent || "").replace(/\u200B/g, "").trim();
+          if (!bodyTxt) {
+            e.preventDefault();
+            replaceBlockWithParagraph(emptyCallout);
+            scheduleSave();
+            return;
+          }
+        }
       }
 
       // Backspace 键智能降级
       if (e.key === "Backspace" && !e.shiftKey && !e.ctrlKey && !e.metaKey) {
+        const callout = block.closest && block.closest(".callout");
+        if (callout) {
+          const bodyEl = callout.querySelector(".callout-body") || callout;
+          const bodyTxt = (bodyEl.textContent || "").replace(/\u200B/g, "").trim();
+          if (!bodyTxt || isCaretAtStartOfBlock(bodyEl)) {
+            const rawHtml = bodyTxt ? (bodyEl.innerHTML || "<br>") : "<br>";
+            e.preventDefault();
+            replaceBlockWithParagraph(callout, rawHtml);
+            scheduleSave();
+            return;
+          }
+        }
         if (isCaretAtStartOfBlock(block)) {
           if (/^h[1-6]$/.test(tag) || tag === "blockquote") {
             e.preventDefault();
@@ -426,6 +460,27 @@
             replaceBlockWithParagraph(block, html);
             scheduleSave();
             if (rebuildTOC) rebuildTOC();
+            return;
+          }
+          if (tag === "li" && !(block.textContent || "").replace(/\u200B/g, "").trim()) {
+            const list = block.parentElement;
+            e.preventDefault();
+            const p = document.createElement("p");
+            p.innerHTML = "<br>";
+            if (list && list.children.length <= 1) {
+              list.replaceWith(p);
+              placeCaretAtStart(p);
+            } else {
+              const prev = block.previousElementSibling;
+              block.remove();
+              if (prev) {
+                placeCaretAtEnd(prev);
+              } else {
+                list.before(p);
+                placeCaretAtStart(p);
+              }
+            }
+            scheduleSave();
             return;
           }
           if (block.classList.contains("todo-item")) {

@@ -236,10 +236,6 @@ input:focus-visible {
   opacity: 0.65;
 }
 
-body:not(.show-all-tools) .topbar-right .adv-item {
-  display: none;
-}
-
 .divider {
   width: 1px;
   height: 16px;

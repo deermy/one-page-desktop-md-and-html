@@ -783,6 +783,10 @@
         if (!sel || sel.rangeCount === 0) return;
         let node = sel.anchorNode;
         if (node && node.nodeType === Node.TEXT_NODE) node = node.parentElement;
+        if (node && node.closest && node.closest(".callout, .todo-item, .widget-instance, .mermaid-block")) {
+          showToast("提示框 / 待办内不支持直接切换标题层级");
+          return;
+        }
         const block = node ? node.closest("h1, h2, h3, h4, h5, h6, p, div, blockquote") : null;
         const current = block && editor.contains(block) ? block.tagName.toLowerCase() : "p";
         const nextTag = (targetTag !== "p" && current === targetTag) ? "p" : targetTag;
@@ -1821,10 +1825,31 @@
             scheduleSave();
             break;
           }
+          case "ol": {
+            editor.focus();
+            const sel = window.getSelection();
+            const topBlock = sel && sel.rangeCount > 0 && editor.contains(sel.anchorNode) ? findTopEditorBlock(sel.anchorNode) : null;
+            if (topBlock && (topBlock.classList.contains("callout") || topBlock.classList.contains("todo-item") || topBlock.tagName === "BLOCKQUOTE")) {
+              pushUndoSnapshot();
+              const ol = document.createElement("ol");
+              const li = document.createElement("li");
+              li.innerHTML = "<br>";
+              ol.appendChild(li);
+              const p = document.createElement("p");
+              p.innerHTML = "<br>";
+              insertTopLevelNodes([ol, p], li, false);
+            } else {
+              document.execCommand("insertOrderedList");
+            }
+            scheduleSave();
+            break;
+          }
           case "todo": insertHtmlAtCursor('<div class="todo-item"><input type="checkbox" /><span>待办事项</span></div><p><br></p>'); break;
           case "quote": insertHtmlAtCursor("<blockquote>引用内容</blockquote><p><br></p>"); break;
           case "callout": insertHtmlAtCursor('<div class="callout yellow"><span class="callout-icon">📌</span><div class="callout-body">提示内容...</div></div><p><br></p>'); break;
+          case "details": insertHtmlAtCursor('<details open><summary>折叠标题</summary><p>补充说明...</p></details><p><br></p>'); break;
           case "code": insertHtmlAtCursor("<pre><code>// 在此输入代码\n</code></pre><p><br></p>"); break;
+          case "math": insertHtmlAtCursor('<div class="math-block" contenteditable="false" data-tex="E = mc^2"><span class="math-label">LaTeX</span><code class="math-tex">E = mc^2</code></div><p><br></p>'); break;
           case "table": insertHtmlAtCursor("<table><thead><tr><th>列 1</th><th>列 2</th><th>说明</th></tr></thead><tbody><tr><td>内容</td><td>内容</td><td>说明</td></tr></tbody></table><p><br></p>"); break;
           case "flowchart": insertMermaidBlock("flowchart LR\n  A[输入] --> B[处理] --> C[输出]", true); break;
           case "hr": insertHtmlAtCursor("<hr /><p><br></p>"); break;
@@ -1990,18 +2015,7 @@
         createFromTemplate(defaultTemplateName, true, true);
       });
 
-      // 简洁模式 & 更多菜单快捷入口
-      const chkShowAllTools = document.getElementById("chkShowAllTools");
-      function applyToolsMode(showAll) {
-        document.body.classList.toggle("show-all-tools", Boolean(showAll));
-        if (chkShowAllTools) chkShowAllTools.checked = Boolean(showAll);
-      }
-      chkShowAllTools?.addEventListener("change", () => {
-        applyToolsMode(chkShowAllTools.checked);
-        if (window.NoteHost && window.NoteHost.getBackend() !== "browser") {
-          window.NoteHost.save_config({ showAllTools: chkShowAllTools.checked }).catch(() => {});
-        }
-      });
+      // 更多菜单快捷入口
       document.getElementById("btnOpenTplMenu")?.addEventListener("click", openTemplateModal);
       // btnOpenWidgetMenu 绑定放在 widgets_panel 初始化之后，避免 TDZ ReferenceError
 
@@ -2592,7 +2606,6 @@
               if (typeof cfgRes.data.compressImagesOnExport === "boolean" && chkCompressExport) {
                 chkCompressExport.checked = cfgRes.data.compressImagesOnExport;
               }
-              applyToolsMode(Boolean(cfgRes.data.showAllTools));
               if (cfgRes.data.pageWidth !== undefined) applyPageWidth(cfgRes.data.pageWidth, false);
               if (cfgRes.data.uiZoom !== undefined) applyUiZoom(cfgRes.data.uiZoom, false);
               if (cfgRes.data.autoSaveMs !== undefined) applyAutoSaveInterval(cfgRes.data.autoSaveMs, false);
@@ -2821,7 +2834,7 @@
       let findReplaceCtrl = null;
       if (window.YYTEditorExtras) {
         window.YYTEditorExtras.initSlashMenu(editor, { runInsertCmd, insertWidgetInstance });
-        findReplaceCtrl = window.YYTEditorExtras.initFindReplace(editor, scheduleSave);
+        findReplaceCtrl = window.YYTEditorExtras.initFindReplace(editor, scheduleSave, pushUndoSnapshot);
         window.YYTEditorExtras.initTableEnhancements(editor, scheduleSave);
         window.YYTEditorExtras.initCodeBlockCopy(editor, scheduleSave);
       }

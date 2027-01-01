@@ -27,10 +27,13 @@
       { title: "二级标题", meta: "H2", run: () => runInsertCmd("h2") },
       { title: "三级标题", meta: "H3", run: () => runInsertCmd("h3") },
       { title: "无序列表", meta: "- ", run: () => runInsertCmd("ul") },
+      { title: "有序列表", meta: "1. ", run: () => runInsertCmd("ol") },
       { title: "待办事项", meta: "[ ]", run: () => runInsertCmd("todo") },
       { title: "引用块", meta: "> ", run: () => runInsertCmd("quote") },
       { title: "提示卡片", meta: "Callout", run: () => runInsertCmd("callout") },
+      { title: "折叠块", meta: "Details", run: () => runInsertCmd("details") },
       { title: "代码块", meta: "```", run: () => runInsertCmd("code") },
+      { title: "块级公式", meta: "$$", run: () => runInsertCmd("math") },
       { title: "表格", meta: "Table", run: () => runInsertCmd("table") },
       { title: "流程图", meta: "Mermaid", run: () => runInsertCmd("flowchart") },
       { title: "分割线", meta: "---", run: () => runInsertCmd("hr") }
@@ -161,7 +164,7 @@
   }
 
   // ================= P1-8: 查找与替换条（CSS Custom Highlight API，零 DOM 污染） =================
-  function initFindReplace(editor, scheduleSave) {
+  function initFindReplace(editor, scheduleSave, pushUndoSnapshot) {
     const bar = document.getElementById("findBar");
     if (!bar) return { open: () => {} };
 
@@ -193,7 +196,7 @@
         acceptNode: (n) => {
           const p = n.parentElement;
           if (!p) return NodeFilter.FILTER_REJECT;
-          if (p.closest(".widget-toolbar, .mermaid-toolbar, .code-copy-bar, script, style")) {
+          if (p.closest(".widget-toolbar, .mermaid-toolbar, .code-copy-bar, .math-label, .callout-icon, script, style")) {
             return NodeFilter.FILTER_REJECT;
           }
           return NodeFilter.FILTER_ACCEPT;
@@ -250,6 +253,7 @@
 
     function replaceOne() {
       if (!matches.length) return;
+      if (typeof pushUndoSnapshot === "function") pushUndoSnapshot();
       const r = matches[currentIdx];
       const rep = inputReplace.value;
       r.deleteContents();
@@ -261,6 +265,7 @@
 
     function replaceAll() {
       if (!matches.length) return;
+      if (typeof pushUndoSnapshot === "function") pushUndoSnapshot();
       const rep = inputReplace.value;
       const n = matches.length;
       for (let i = matches.length - 1; i >= 0; i--) {
@@ -330,7 +335,9 @@
       '<span class="sel-sep"></span>' +
       '<button type="button" data-tbl="align-left" title="当前列左对齐">左</button>' +
       '<button type="button" data-tbl="align-center" title="当前列居中">中</button>' +
-      '<button type="button" data-tbl="align-right" title="当前列右对齐">右</button>';
+      '<button type="button" data-tbl="align-right" title="当前列右对齐">右</button>' +
+      '<span class="sel-sep"></span>' +
+      '<button type="button" data-tbl="del-table" class="danger-text" title="删除整个表格">删表</button>';
     document.body.appendChild(bar);
 
     let activeTable = null;
@@ -418,6 +425,19 @@
         });
         hide();
         scheduleSave();
+      } else if (act === "del-table") {
+        const victim = activeTable;
+        const parent = victim.parentNode;
+        const nextSibling = victim.nextSibling;
+        victim.remove();
+        hide();
+        scheduleSave();
+        showToast("已删除表格", "撤销", () => {
+          if (parent && parent.isConnected) {
+            parent.insertBefore(victim, nextSibling && nextSibling.parentNode === parent ? nextSibling : null);
+            scheduleSave();
+          }
+        }, 6000);
       } else if (act.startsWith("align-")) {
         const align = act.slice(6);
         activeTable.querySelectorAll("tr").forEach((tr) => {
