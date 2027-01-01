@@ -40,9 +40,8 @@
       </div>
       <button class="btn" id="btnOpenFile" title="打开电脑上的笔记">打开</button>
       <button type="button" class="btn top-dir-btn" id="btnTopOpenDir" title="在资源管理器中打开并选中该文件" aria-label="在文件夹中显示" hidden>在文件夹中显示</button>
-      <button class="btn adv-item" id="btnTemplates" title="导入与管理笔记样式（模板）">笔记样式</button>
-      <button class="btn adv-item" id="btnPickImg" title="插入本地图片">插图</button>
-      <button class="btn adv-item" id="btnTheme" title="切换浅色/深色主题">浅色</button>
+      <button class="btn" id="btnPickImg" title="插入本地图片">插图</button>
+      <button class="btn adv-item" id="btnTheme" title="切换浅色/深色主题" hidden>浅色</button>
       <div class="topbar-menu-wrap" id="fileMenuWrap">
         <button class="btn" id="btnFileMenu" title="更多功能与导出设置" aria-haspopup="menu" aria-expanded="false">更多 ▾</button>
         <div class="topbar-menu" id="fileMenu" role="menu">
@@ -98,10 +97,6 @@
             <input type="checkbox" id="chkTypewriterMode" />
             <span>打字机模式</span>
           </label>
-          <label class="topbar-menu-check" title="展开顶栏的全部高级按钮">
-            <input type="checkbox" id="chkShowAllTools" />
-            <span>显示全部功能</span>
-          </label>
           <button class="topbar-menu-item" id="btnHelpGuide" role="menuitem">？使用指南</button>
         </div>
       </div>
@@ -113,9 +108,12 @@
           <button class="topbar-menu-item" id="btnExportMd" role="menuitem">导出为 .md 纯文本</button>
           <button class="topbar-menu-item" id="btnPrintPdf" role="menuitem">导出 PDF / 打印</button>
           <div class="topbar-menu-sep"></div>
-          <label class="topbar-menu-check" title="开启后，导出网页文件时自动将图片等比压缩至 1600px 以内（大幅减小体积）">
-            <input type="checkbox" id="chkCompressExport" />
-            <span>导出压缩图片</span>
+          <label class="topbar-menu-check" style="flex-direction:column;align-items:flex-start;gap:2px;" title="开启后，导出 HTML 时自动将宽于 1600px 的图片等比压缩为 JPEG（不改动原笔记和原图）">
+            <span style="display:inline-flex;align-items:center;gap:8px;">
+              <input type="checkbox" id="chkCompressExport" />
+              <span>导出 HTML 时压缩图片</span>
+            </span>
+            <span style="font-size:11.5px;color:var(--text-light);padding-left:22px;line-height:1.35;">仅减小离线网页体积，不改动原图</span>
           </label>
         </div>
       </div>
